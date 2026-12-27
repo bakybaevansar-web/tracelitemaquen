@@ -41,7 +41,6 @@ function passesFilter(t) {
     v = $("sc").value;
   if (kind === "risk") return level(t.score) === v;
   if (kind === "scheme") return v === "" ? schemeOf.has(t) : schemeOf.get(t) === schemes[v];
-  if (kind === "held") return t.held >= 1;
   if (kind === "check") return inReview(t, v);
   return true;
 }
@@ -59,6 +58,6 @@ document.addEventListener("click", (e) => {
   hl = new Set();
   $("gd").showModal();
   draw($("gv"), g.edges.slice(0, MAX_EDGES), g.center);
-  $("gvl").textContent = edgeNote(MAX_EDGES, g.edges.length);
+  edgeNote("gvl", Math.min(MAX_EDGES, g.edges.length), g.edges.length);
   hl = before;
 });

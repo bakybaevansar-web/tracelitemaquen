@@ -60,7 +60,7 @@ function graphImage(a, edges, chain) {
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   svg.style.color = INK;
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.textContent = `text{fill:${INK};font:14px sans-serif}`;
+  style.textContent = `text{fill:${INK};font:14px monospace}`;
   svg.prepend(style);
   const code = new XMLSerializer().serializeToString(svg).replaceAll("var(--bg)", "#fff");
   return new Promise((done) => {
@@ -152,13 +152,6 @@ async function accountPdf(a) {
     );
   });
 
-  if (heldOn(a) >= 1)
-    doc.text(
-      `Не списано средств, поступивших с высоким риском: ${money(heldOn(a))}. Это нижняя граница по данным файла.`,
-      { bold: true },
-    );
-  if (topOp(a).score >= 70 && tx.length <= MOMENT_MAX)
-    doc.text(momentAnswer({ account: a, op: null })[0], { color: MUTED });
   if (model()) {
     const t = topOp(a);
     doc.need(40);
@@ -207,7 +200,7 @@ async function accountPdf(a) {
     doc.c.drawImage(pic.img, PDF_M + (width - pic.w * k) / 2, doc.y, pic.w * k, pic.h * k);
     doc.y += pic.h * k + 6;
     doc.text(
-      `Красный: высокий риск, жёлтый: средний, серый: низкий.${chain.length ? " Голубые стрелки: цепочка посредников." : ""}${list.length > 20 ? " Показаны 20 переводов с наибольшей оценкой риска." : ""}`,
+      `Красный: высокий риск, оранжевый: средний, серый: низкий.${chain.length ? " Синие стрелки: цепочка посредников." : ""}${list.length > 20 ? " Показаны 20 переводов с наибольшей оценкой риска." : ""}`,
       { size: 11, color: MUTED },
     );
   }
@@ -319,15 +312,6 @@ async function accountPdf(a) {
     );
   }
 
-  if (journal.length)
-    doc.text(
-      `Записей в журнале действий: ${journal.length}. Контрольная сумма последней: ${journal.at(-1).hash}`,
-      {
-        size: 10,
-        color: MUTED,
-      },
-    );
-
   // Ограничения и решение
   doc.heading("Ограничения оценки", 90);
   doc.text(
@@ -359,7 +343,9 @@ document.addEventListener("click", async (e) => {
     status = $("rs");
   status.textContent = "Отчёт формируется…";
   try {
-    await Promise.all(["400", "700"].map((w) => document.fonts?.load(`${w} 16px Onest`, "Отчёт 1 ₸")));
+    await Promise.allSettled(
+      ["400", "700"].map((w) => document.fonts?.load(`${w} 16px "PT Sans"`, "Отчёт 1")),
+    );
     const data = kind === "csv" ? accountCsv(a) : await accountPdf(a);
     await saveFile(`report-${a.replace(/[^\w-]/g, "_")}.${kind}`, data);
     $("rd").close();

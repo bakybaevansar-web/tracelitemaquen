@@ -1,6 +1,7 @@
 // Проверка на обход: учебные схемы, придуманные против собственных правил. Операции вымышленные,
 // добавляются к копии данных после последнего дня файла и на оценки самого файла не влияют.
-const ATTACK_TEXT = { high: "Высокий риск", medium: "Средний риск", missed: "Пропущено" };
+const { score, DAY, H } = require("../scripts/engine");
+
 const steps = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 // Строка: день, час, минута, отправитель, получатель, сумма, возраст счёта отправителя.
 const usualLife = (a) => steps(5, (i) => [i, 12, i, a, `${a}-магазин`, 9000 + i * 700, 700, true]);
@@ -85,20 +86,12 @@ function runAttacks(tx) {
     }),
   );
   score([...tx.map((t) => ({ ...t })), ...added]);
-  return ATTACKS.map((attack, n) => {
-    const own = added.filter((t) => t.attack === n && !t.quiet),
-      max = Math.max(...own.map((t) => t.score));
-    const keys = [...new Set(own.flatMap((t) => Object.keys(t.hits)))].sort((a, b) => W[b] - W[a]);
-    return {
-      name: attack.name,
-      how: attack.how,
-      result: max >= 70 ? "high" : max >= 40 ? "medium" : "missed",
-      score: max,
-      found: own.filter((t) => t.score >= 40).length,
-      count: own.length,
-      total: own.reduce((s, t) => s + t.amount, 0),
-      quiet: own.filter((t) => t.score < 40).reduce((s, t) => s + t.amount, 0), // сколько прошло незамеченным
-      rules: [...new Set(keys.map((k) => RULES[k].name))].slice(0, 3),
-    };
-  });
+  // Для каждой схемы: какой наибольший уровень риска получили её операции.
+  return Object.fromEntries(
+    ATTACKS.map((attack, n) => {
+      const max = Math.max(...added.filter((t) => t.attack === n && !t.quiet).map((t) => t.score));
+      return [attack.name, max >= 70 ? "high" : max >= 40 ? "medium" : "missed"];
+    }),
+  );
 }
+module.exports = { runAttacks };

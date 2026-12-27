@@ -1,7 +1,6 @@
 // Окно ассистента: чат, готовые вопросы и ссылки на операции. Сами ответы составляет answers.js.
 const inClaude = !!window.claude?.use;
-let topic = { account: "", op: null }, // о чём сейчас разговор: операция, счёт или весь файл
-  back = null, // куда вернуться из разговора о файле
+let topic = { account: "", op: null }, // о чём сейчас разговор: операция или счёт
   request = null; // запрос к языковой модели: при закрытии окна отменяем
 
 // Экранирует текст и превращает номера операций и счетов из файла в кнопки.
@@ -31,7 +30,7 @@ function say(who, html) {
   return box;
 }
 const askButtons = (list) =>
-  `<p class="asks">${list.map((x) => `<button class="tag" data-ask="${esc(x)}">${esc(x)}</button>`).join(" ")}</p>`;
+  `<p>${list.map((x) => `<button class="tag" data-ask="${esc(x)}">${esc(x)}</button>`).join(" ")}</p>`;
 const answerHtml = (blocks) =>
   blocks
     .map((b) =>
@@ -44,29 +43,11 @@ const answerHtml = (blocks) =>
             : `<p>${linkText(b)}</p>`,
     )
     .join("");
-function showTopic() {
+function setTopic(next) {
+  topic = next;
   $("dh").textContent = topic.op
     ? `Ассистент: операция ${topic.op.transaction_id}`
-    : topic.account
-      ? `Ассистент: счёт ${topic.account}`
-      : "Ассистент: весь файл";
-  const scope = topic.account
-    ? "Весь файл"
-    : back
-      ? `Вернуться к ${back.op?.transaction_id || back.account}`
-      : "";
-  $("ds").innerHTML =
-    (scope ? `<button class="tag scope" data-scope>${esc(scope)}</button>` : "") +
-    topicsFor(topic)
-      .map((id) => `<button class="tag" data-topic="${id}">${TOPICS[id]}</button>`)
-      .join("") +
-    (inClaude && topic.account ? '<button class="tag" data-draft>Черновик языковой модели</button>' : "");
-}
-function setTopic(next) {
-  if (next.account === topic.account && next.op === topic.op) return;
-  if (!next.account && topic.account) back = topic;
-  topic = next;
-  showTopic();
+    : `Ассистент: счёт ${topic.account}`;
 }
 function ask(question) {
   say("me", esc(question));
@@ -74,17 +55,15 @@ function ask(question) {
   setTopic(r.topic);
   say("bot", answerHtml(r.blocks));
 }
-const firstAnswer = () =>
-  topic.op ? opAnswer(topic.op) : topic.account ? summaryAnswer(topic.account) : overviewAnswer();
-function openAssistant(next, question) {
+function openAssistant(next) {
   request?.abort();
-  topic = next;
-  back = null;
-  showTopic();
+  setTopic(next);
   $("da").innerHTML = "";
+  $("ds").innerHTML =
+    TOPIC_BUTTONS.map((id) => `<button class="tag" data-topic="${id}">${TOPICS[id]}</button>`).join("") +
+    (inClaude ? '<button class="tag" data-draft>Черновик языковой модели</button>' : "");
   if (!$("dg").open) $("dg").showModal();
-  if (question) return ask(question);
-  say("bot", answerHtml(firstAnswer()));
+  say("bot", answerHtml(topic.op ? opAnswer(topic.op) : summaryAnswer(topic.account)));
 }
 document.addEventListener("click", (e) => {
   const op = e.target.dataset?.id,
@@ -93,24 +72,18 @@ document.addEventListener("click", (e) => {
     example = e.target.dataset?.ask;
   if (op) openAssistant({ account: findOp(op).sender_account, op: findOp(op) });
   else if (b) openAssistant({ account: b.dataset.helpAccount || $("ac").value, op: null });
-  else if (e.target.closest?.("[data-help-file]")) openAssistant({ account: "", op: null });
   else if (chosen) {
     say("me", esc(e.target.textContent));
     say("bot", answerHtml(topicAnswer(chosen, topic)));
   } else if (example !== undefined) ask(example);
-  else if (e.target.closest?.("[data-scope]")) {
-    setTopic(topic.account ? { account: "", op: null } : back);
-    say("bot", answerHtml(firstAnswer()));
-  } else if (e.target.closest?.("[data-draft]")) draft();
+  else if (e.target.closest?.("[data-draft]")) draft();
 });
 document.addEventListener("submit", (e) => {
-  const field = { df: "dq", af: "aq" }[e.target.id];
-  if (!field) return;
+  if (e.target.id !== "df") return;
   e.preventDefault();
-  const q = $(field).value.trim();
-  $(field).value = "";
-  if (field === "aq") openAssistant({ account: "", op: null }, q);
-  else if (q) ask(q);
+  const q = $("dq").value.trim();
+  $("dq").value = "";
+  if (q) ask(q);
 });
 document.addEventListener("close", (e) => e.target.id === "dg" && request?.abort(), true);
 

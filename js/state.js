@@ -27,6 +27,14 @@ const accountTx = (a) => byAccount.get(a) || [];
 const findOp = (id) => tx.find((t) => t.transaction_id === id);
 const heldOn = (a) => accountTx(a).reduce((s, t) => s + (t.receiver_account === a ? t.held : 0), 0);
 const ruleKeys = (t) => Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
+// Почему оценка меньше суммы баллов сработавших признаков.
+function capText(t) {
+  if (ruleKeys(t).reduce((s, k) => s + W[k], 0) <= t.score) return "";
+  if (t.score === 100) return "максимальная оценка 100";
+  return t.hits.known_large
+    ? `без сильных признаков крупный перевод известному получателю ограничен ${t.score} баллами`
+    : `признаки места, времени и возраста счёта без иных оснований ограничены ${t.score} баллами`;
+}
 const reasonText = (r) => (r.own ? "" : `Контрагент ${r.other}. `) + r.text;
 
 function role(a) {
@@ -60,4 +68,3 @@ const statusLabel = (id) => STATUSES[statusOf(id)]?.label || "";
 const noteOf = (id) => reviews.get(id)?.note || "";
 // Рассмотренной считаем операцию с итоговым заключением, а не просто отмеченную.
 const isDone = (id) => ["confirmed", "false"].includes(statusOf(id));
-const setStatus = (id, status) => reviews.set(id, { status, note: "", who: "", second: "", at: 0 });

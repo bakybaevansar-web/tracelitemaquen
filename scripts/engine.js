@@ -12,14 +12,12 @@ const files = [
   "network",
   "model",
   "money",
-  "attacks",
   "state",
   "answers",
-  "journal",
 ];
 const code = files.map((f) => fs.readFileSync(path.join(root, "js", f + ".js"), "utf8")).join("\n");
 const names =
-  "W, RULES, BENCHMARK, CHECK, LEGIT, parse, score, accounts, accountReasons, chains, groups, runModel, level, resultsCsv, decodeFile, " +
-  "markHeld, heldAccounts, byPriority, momentScore, runAttacks, analyse, findOp, reply, topicAnswer, topicsFor, sha256, addRecord, brokenRecord, journalCsv, ruleFeedback, setStatus, records: () => journal";
+  "W, RULES, DAY, H, BENCHMARK, CHECK, LEGIT, parse, score, accounts, accountReasons, chains, groups, runModel, level, " +
+  "resultsCsv, decodeFile, markHeld, heldAccounts, byPriority, momentScore, analyse, findOp, reply, topicAnswer, TOPICS";
 
 module.exports = { root, ...new Function(`${code}\nreturn { ${names} };`)() };

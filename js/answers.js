@@ -38,7 +38,7 @@ const LEGIT = {
   split_in: "распределение общих средств получателем",
   slow_chain: "последовательные расчёты между организациями",
   structured: "оплата нескольких счетов или лимит на один перевод",
-  known_large: "регулярные крупные платежи, например по договору",
+  known_large: "помощь родственникам или регулярные платежи по договору",
   cycle: "возврат займа или ошибочного перевода",
   city_jump: "использование VPN или доверенного устройства членом семьи",
   country: "поездка клиента",
@@ -152,11 +152,6 @@ const TERMS = [
     /изолир|isolation|модел|ml|мл /,
     "ML-модель Isolation Forest",
     "алгоритм машинного обучения, который ищет операции, непохожие на остальные. Обучается в браузере на загруженном файле и на оценку риска не влияет.",
-  ],
-  [
-    /журнал|хеш/,
-    "Журнал действий",
-    "список заключений аналитика. Каждая запись содержит контрольную сумму предыдущей, поэтому изменение старой записи обнаруживается.",
   ],
   [
     /оценк|скор|риск|балл/,
@@ -589,6 +584,7 @@ function opAnswer(t) {
   return [
     `Операция ${t.transaction_id}, ${moment(t)}: ${t.sender_account} → ${t.receiver_account}, ${money(t.amount)}. Оценка ${t.score}, ${level(t.score)} риск.`,
     keys.length ? keys.map((k) => `+${W[k]}: ${t.hits[k]}`) : NO_SIGNS,
+    t.score < 100 && capText(t) ? `Сумма баллов больше оценки: ${capText(t)}.` : "",
     heldText(t),
     ...modelAnswer(t),
     keys.length ? `Возможное добросовестное объяснение: ${LEGIT[keys[0]]}.` : "",
@@ -824,7 +820,7 @@ function findRule(q) {
 }
 
 // ---------- Темы ----------
-// Кнопки под чатом. id используется и для кнопок, и для свободных вопросов.
+// Темы ответов. Часть из них стоит кнопками под чатом (TOPIC_BUTTONS), остальные доступны по вопросу.
 const TOPICS = {
   why: "Почему такая оценка?",
   out: "Куда переведены средства?",
@@ -842,9 +838,7 @@ const TOPICS = {
   risky: "Самые рискованные счета",
   accuracy: "Можно ли доверять оценке?",
 };
-const FILE_TOPICS = ["overview", "queue", "held", "schemes", "risky", "accuracy"];
-const ACCOUNT_TOPICS = ["why", "out", "in", "held", "who", "when", "check", "legit", "moment", "model"];
-const topicsFor = (topic) => (topic.account ? ACCOUNT_TOPICS : FILE_TOPICS);
+const TOPIC_BUTTONS = ["why", "out", "in", "who", "when", "check", "legit", "model"];
 function topicAnswer(id, topic) {
   // Вопрос о счёте, когда открыт весь файл: отвечаем по файлу, где это имеет смысл.
   if (!topic.account)

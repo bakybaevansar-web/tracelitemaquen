@@ -19,7 +19,6 @@ const {
   heldAccounts,
   byPriority,
   momentScore,
-  runAttacks,
   BENCHMARK,
   CHECK,
   LEGIT,
@@ -27,18 +26,13 @@ const {
   findOp,
   reply,
   topicAnswer,
-  topicsFor,
-  sha256,
-  addRecord,
-  brokenRecord,
-  ruleFeedback,
-  setStatus,
-  records,
+  TOPICS,
 } = require("../scripts/engine");
 const engine = { parse, score };
 const scenarios = require("./scenarios");
 const { benchmark } = require("../scripts/benchmark");
 const questions = require("./questions");
+const { runAttacks } = require("./attacks");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -145,7 +139,7 @@ test("смена города: время в пути, написание и с�
   assert.equal(pair("Алматы", day + "10:00:00", "Талгар", day + "10:20:00"), "");
 });
 
-test("знакомый получатель: регулярная помощь не поднимает тревогу, резкий рост суммы поднимает", () => {
+test("известный получатель: регулярная помощь даёт средний риск, резкий рост суммы высокий", () => {
   const row = (id, day, to, amount) => `${id},2026-11-${day} 12:00:00,DAD,${to},${amount},web,Тараз,900`;
   const base = ["02", "04", "06", "08"].map((d, i) => row("H" + i, d, "SHOP" + i, 9000 + i * 500));
   const run = (last) =>
@@ -162,7 +156,7 @@ test("знакомый получатель: регулярная помощь �
     ).map((t) => t.score);
   const usual = run(300000);
   assert.ok(usual[4] >= 70 && usual[5] >= 70, "первые два перевода проверяются");
-  assert.equal(usual[6], 0);
+  assert.equal(usual[6], 40, "дальше остаётся средний риск");
   assert.ok(run(900000)[6] >= 70, "сумма втрое больше привычной");
 });
 
@@ -175,19 +169,41 @@ test("разогрев: постепенный рост сумм не делае
   for (const x of t) if (x.amount >= 380000) assert.ok(x.score >= 70, `${x.amount}: ${x.score}`);
 });
 
-test("известному получателю от 1 000 000 ₸ остаётся средний риск", () => {
-  const rows = ["01", "03", "05", "07"].map(
-    (d, i) => `H${i},2026-11-${d} 12:00:00,S,SHOP${i},9000,web,Алматы,900`,
+test("известный получатель: без сильных признаков риск средний, с транзитом высокий", () => {
+  const row = (id, time, from, to, amount, city = "Алматы") =>
+    `${id},2026-11-${time}:00,${from},${to},${amount},web,${city},900`;
+  const base = ["01", "03", "05", "07"].map((d, i) => row("H" + i, d + " 12:00", "S", "SHOP" + i, 9000));
+  const last = (amount, ...more) =>
+    score(
+      parse(
+        [
+          head,
+          ...base,
+          row("A", "09 12:00", "S", "SON", amount),
+          row("B", "16 12:00", "S", "SON", amount),
+          ...more,
+          row("C", "24 12:00", "S", "SON", amount),
+        ].join("\n"),
+      ),
+    ).at(-1);
+  for (const amount of [200000, 400000, 1200000, 5000000]) {
+    assert.equal(last(amount).score, 40, String(amount));
+    assert.ok(last(amount).hits.known_large);
+  }
+  assert.equal(last(495000).score, 65, "сумма у порога не делает риск высоким");
+  assert.equal(
+    last(400000, row("D", "24 11:50", "S", "SHOP1", 9000, "Астана")).score,
+    65,
+    "смена города тоже",
   );
-  for (const d of ["09", "16", "24"]) rows.push(`R${d},2026-11-${d} 12:00:00,S,BANK,1200000,web,Алматы,900`);
-  const last = score(parse([head, ...rows].join("\n"))).at(-1);
-  assert.equal(last.score, 40);
-  assert.ok(last.hits.known_large);
+  assert.ok(
+    last(400000, row("D", "24 11:50", "X", "S", 410000)).score >= 70,
+    "транзит остаётся высоким риском",
+  );
 });
 
 test("проверка на обход: что ловится, а что честно пропускается", () => {
-  const r = Object.fromEntries(runAttacks(demo).map((x) => [x.name, x.result]));
-  assert.deepEqual(r, {
+  assert.deepEqual(runAttacks(demo), {
     "Разогрев счёта": "high",
     "Дробление крупной суммы": "high",
     "Цепочка с паузами": "medium",
@@ -271,37 +287,12 @@ test("ассистент: все темы работают для каждого
   analyse(csv);
   for (const a of ["", ...accounts(demo).keys()]) {
     const topic = { account: a, op: null };
-    for (const id of topicsFor(topic)) {
+    for (const id of Object.keys(TOPICS)) {
       const text = topicAnswer(id, topic).flat().join(" ");
       assert.ok(text.length > 20 && !/undefined|NaN/.test(text), `${a} ${id}`);
     }
   }
   for (const k of Object.keys(RULES)) assert.ok(CHECK[k] && LEGIT[k], k);
-});
-
-test("журнал: контрольные суммы и защита от правки", () => {
-  const { createHash } = require("node:crypto");
-  for (const s of ["", "abc", "Отчёт ₸ 1", "x".repeat(200)])
-    assert.equal(sha256(s), createHash("sha256").update(s).digest("hex"));
-  analyse(csv);
-  addRecord("T000127", "check");
-  addRecord("T000127", "note", "документы запрошены");
-  addRecord("T000127", "confirmed");
-  assert.equal(brokenRecord(), 0);
-  records()[1].note = "документы получены";
-  assert.equal(brokenRecord(), 2);
-  records().splice(1, 1);
-  assert.equal(brokenRecord(), 2, "удалённая запись");
-});
-
-test("подсказка по весам появляется только после трёх заключений", () => {
-  analyse(csv);
-  setStatus("T000257", "false");
-  setStatus("T000258", "false");
-  assert.ok(ruleFeedback().every((r) => !r.advice));
-  setStatus("T000259", "false");
-  const r = ruleFeedback().find((x) => x.name === "Сбор средств");
-  assert.deepEqual(r.advice, { weight: 40, before: 41, after: 39 });
 });
 
 test("ML-модель: повторяемый результат и согласие с правилами", () => {

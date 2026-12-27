@@ -27,7 +27,7 @@ const comparable = (next, prev) =>
 const pairKey = (t) => t.sender_account + "\n" + t.receiver_account;
 // Переводов тем же получателям раньше чем за сутки до операции.
 const earlierCount = (pairs, t) => firstAt(pairs.get(pairKey(t)), t.time - DAY);
-// Знакомый получатель: ему уже дважды в разные дни отправляли сопоставимую сумму.
+// Известный получатель: ему уже дважды в разные дни отправляли сопоставимую сумму.
 function knownCount(pairs, t) {
   const days = new Set(
     pairs
@@ -93,11 +93,11 @@ function markLarge(tx, out, inc, pairs) {
       const whose = base === all ? "по файлу (история счёта недостаточна)" : "для этого счёта",
         grew = start ? ", суммы росли постепенно" : "";
       if (t.known) {
-        // Знакомый получатель снижает риск, но не обнуляет его для очень больших сумм.
+        // Известный получатель снижает риск с высокого до среднего, но не до нуля.
         const others = middle(
           (x) => x.receiver_account !== t.receiver_account && Math.abs(x.time - t.time) > DAY,
         );
-        if (t.amount >= KNOWN_MIN && t.amount >= HUGE_RATIO * (others || all))
+        if (t.amount >= HUGE_MIN && t.amount >= HUGE_RATIO * (others || all))
           t.hits.known_large = `Крупная сумма известному получателю: ранее переводилась в разные дни, раз: ${t.known}`;
       } else if (t.amount >= HUGE_MIN && ratio >= HUGE_RATIO)
         t.hits.huge = `Очень крупная сумма: в ${times(Math.floor(ratio))} выше обычной ${whose}${grew}`;
@@ -289,8 +289,10 @@ function score(tx) {
     if (t.hits.fan_in) delete t.hits.fan_in_few; // один факт не считаем дважды
     if (t.hits.transit_in || t.hits.transit_out) delete t.hits.slow_chain;
     const k = Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
+    // Крупный перевод известному получателю остаётся средним риском, пока нет сильного признака (от 50 баллов).
+    const mild = (x) => SOFT.includes(x) || (t.hits.known_large && W[x] < 50);
     t.score = Math.min(
-      k.every((x) => SOFT.includes(x)) ? 65 : 100,
+      k.every(mild) ? 65 : 100,
       k.reduce((s, x) => s + W[x], 0),
     );
     t.why =

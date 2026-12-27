@@ -53,7 +53,6 @@ function refreshSums(svg) {
   }, 120);
 }
 
-// В окне схемы панель стоит над графом, под заголовком.
 for (const id of ["g", "gv"]) {
   const el = document.getElementById(id),
     bar = document.createElement("div");

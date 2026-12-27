@@ -19,38 +19,24 @@ function fingerprint(text) {
 }
 function loadReviews(text) {
   reviews = new Map();
-  journal = [];
   storeKey = STORE + fingerprint(text);
   const ids = new Set(tx.map((t) => t.transaction_id));
   try {
-    const saved = JSON.parse(localStorage.getItem(storeKey));
-    for (const [id, r] of saved?.items || [])
+    for (const [id, r] of JSON.parse(localStorage.getItem(storeKey))?.items || [])
       if (ids.has(id) && (r.status === "" || STATUSES[r.status]))
         reviews.set(id, {
           status: r.status,
           note: String(r.note || "").slice(0, MAX_NOTE),
-          who: String(r.who || ""),
-          second: String(r.second || ""),
           at: Number(r.at) || 0,
         });
-    if (Array.isArray(saved?.journal))
-      journal = saved.journal
-        .filter((r) => r && r.action in ACTIONS)
-        .map((r) => ({
-          ...r,
-          who: String(r.who),
-          op: String(r.op),
-          note: String(r.note || ""),
-          hash: String(r.hash),
-        }));
   } catch {
     // хранилище недоступно или запись испорчена: начинаем с пустого списка
   }
 }
 function saveReviews() {
   try {
-    if (reviews.size || journal.length)
-      localStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), items: [...reviews], journal }));
+    if (reviews.size) localStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), items: [...reviews] }));
+    else localStorage.removeItem(storeKey);
     // Храним заключения только по последним файлам.
     const old = Object.keys(localStorage)
       .filter((k) => k.startsWith(STORE))
@@ -63,16 +49,8 @@ function saveReviews() {
     storeWorks = false;
   }
 }
-// change: новый статус, комментарий или подтверждение второго сотрудника.
 function setReview(id, change) {
-  const old = reviews.get(id) || { status: "", note: "", who: "", second: "" },
-    next = { ...old, ...change, at: Date.now() };
-  if ("status" in change) {
-    next.who = who;
-    next.second = ""; // после смены заключения подтверждать нужно заново
-    addRecord(id, change.status);
-  }
-  if ("second" in change) addRecord(id, "second");
+  const next = { status: statusOf(id), note: noteOf(id), ...change, at: Date.now() };
   if (next.status || next.note) reviews.set(id, next);
   else reviews.delete(id);
   saveReviews();
@@ -83,14 +61,6 @@ const storeHint = () =>
   storeWorks
     ? "Сохраняется в этом браузере. Расчётная оценка риска не меняется."
     : "Браузер не разрешил сохранение: заключение действует до закрытия страницы.";
-// Подтверждённое подозрение проверяет второй сотрудник: так ошибка одного человека не станет решением банка.
-function secondHtml(id) {
-  const r = reviews.get(id);
-  if (r?.status !== "confirmed") return "";
-  if (r.second) return `<span class="good">Подтвердил второй сотрудник: ${esc(r.second)}</span>`;
-  const same = r.who === who;
-  return `<span>Заключение: ${esc(r.who || "не указано")}. Требуется подтверждение второго сотрудника.</span> <button data-second${same ? " disabled" : ""}>Подтвердить</button>${same ? ' <button class="acc" data-journal>Сменить сотрудника</button>' : ""}`;
-}
 function reviewForm(id) {
   const buttons = Object.entries(STATUSES)
     .map(
@@ -98,9 +68,9 @@ function reviewForm(id) {
         `<button data-status="${key}" aria-pressed="${statusOf(id) === key}" style="--st:${s.color}">${s.action}</button>`,
     )
     .join(" ");
-  return `<div class="review" data-review="${esc(id)}"><b>Заключение аналитика</b><div class="bar" role="group" aria-label="Заключение аналитика">${buttons}</div><p class="second">${secondHtml(id)}</p><textarea rows="2" maxlength="${MAX_NOTE}" aria-label="Комментарий аналитика" placeholder="Комментарий: что проверено и на чём основано заключение">${esc(noteOf(id))}</textarea><p class="hint" role="status">${storeHint()}</p></div>`;
+  return `<div class="review" data-review="${esc(id)}"><b>Заключение аналитика</b><div class="bar" role="group" aria-label="Заключение аналитика">${buttons}</div><textarea rows="2" maxlength="${MAX_NOTE}" aria-label="Комментарий аналитика" placeholder="Комментарий: что проверено и на чём основано заключение">${esc(noteOf(id))}</textarea><p class="hint" role="status">${storeHint()}</p></div>`;
 }
-// Обновляет все места, где показана операция: она бывает и в таблице операций, и в таблице цепочки.
+// Обновляет все места, где показана операция: она бывает и в таблице рисков, и в таблице цепочки.
 function showReview(id) {
   const safe = CSS.escape(id),
     status = statusOf(id);
@@ -113,19 +83,21 @@ function showReview(id) {
     form
       .querySelectorAll("[data-status]")
       .forEach((b) => b.setAttribute("aria-pressed", b.dataset.status === status));
-    form.querySelector(".second").innerHTML = secondHtml(id);
     const note = form.querySelector("textarea");
     if (note !== document.activeElement) note.value = noteOf(id);
     form.querySelector(".hint").textContent = storeHint();
   });
   showProgress();
-  renderFirst();
   refreshCheckOptions();
 }
+function showProgress() {
+  const high = tx.filter(isHigh),
+    done = high.filter((t) => isDone(t.transaction_id)).length;
+  $("done").textContent = `Рассмотрено: ${done} из ${high.length}`;
+  $("bar").style.width = high.length ? `${(100 * done) / high.length}%` : "0";
+}
 document.addEventListener("click", (e) => {
-  const second = e.target.closest?.("[data-second]"),
-    b = e.target.closest?.("[data-status]");
-  if (second) return setReview(second.closest("[data-review]").dataset.review, { second: who });
+  const b = e.target.closest?.("[data-status]");
   if (!b) return;
   const id = b.closest("[data-review]").dataset.review,
     key = b.dataset.status;
@@ -134,11 +106,4 @@ document.addEventListener("click", (e) => {
 document.addEventListener("input", (e) => {
   const form = e.target.closest?.("[data-review]");
   if (form) setReview(form.dataset.review, { note: e.target.value });
-});
-// В журнал попадает готовый комментарий, а не каждая набранная буква.
-document.addEventListener("change", (e) => {
-  const form = e.target.closest?.("[data-review]");
-  if (!form) return;
-  addRecord(form.dataset.review, "note", noteOf(form.dataset.review));
-  saveReviews();
 });

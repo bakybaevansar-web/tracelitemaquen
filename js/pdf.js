@@ -54,7 +54,7 @@ class PdfDoc {
     this.c.fillRect(x, y, w, h);
   }
   font(size, bold) {
-    this.c.font = `${bold ? 700 : 400} ${size}px Onest, system-ui, sans-serif`;
+    this.c.font = `${bold ? 700 : 400} ${size}px "PT Sans", system-ui, sans-serif`;
   }
   write(text, x, y, { size = 12, bold = false, color = INK, align = "left" } = {}) {
     this.font(size, bold);

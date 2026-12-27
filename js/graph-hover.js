@@ -141,7 +141,7 @@ function focusOn(svg, target, point) {
         width: lw,
         height: lh,
         rx: 12 * k,
-        stroke: p.some((t) => hl.has(t)) ? "#7fb2ff" : color(worst),
+        stroke: p.some((t) => hl.has(t)) ? "#4da3ff" : color(worst),
       }),
     );
     text.setAttribute("x", place.x + 8 * k);
