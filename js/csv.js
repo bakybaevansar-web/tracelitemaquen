@@ -52,6 +52,7 @@ function parse(text) {
     COLS.forEach((c) => (t[c] = r[head.indexOf(c)] || ""));
     const empty = COLS.find((c) => t[c] === "");
     if (empty) throw Error(`Строка ${n}: пустое поле ${empty}`);
+    t.country = r[head.indexOf("country")] || ""; // необязательная колонка
     t.timestamp = normalizeTime(t.timestamp);
     t.time = Date.parse(t.timestamp.replace(" ", "T") + "Z");
     t.amount = parseAmount(t.amount);

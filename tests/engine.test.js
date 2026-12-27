@@ -14,6 +14,8 @@ const {
   groups,
   resultsCsv,
 } = require("../scripts/engine");
+const engine = { parse, score };
+const scenarios = require("./scenarios");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -43,7 +45,7 @@ test("у каждой оценки от 0 до 100 есть причина", () 
 });
 
 test("город, ночь и возраст счёта сами по себе не дают высокий риск", () => {
-  const weak = ["city_jump", "night", "new_large"];
+  const weak = ["city_jump", "country", "night", "new_large"];
   for (const t of demo) if (Object.keys(t.hits).every((k) => weak.includes(k))) assert.ok(t.score < 70);
 });
 
@@ -87,6 +89,30 @@ test("группы связанных счетов", () => {
   assert.equal(big.filter((g) => g.kind === "Цепочка").length, 3);
   assert.ok(big.some((g) => g.scheme === "Цепочка от ACC0010"));
   assert.deepEqual(groups([]), []);
+});
+
+test("честные сценарии не получают высокий риск", () => {
+  for (const [name, s] of Object.entries(scenarios.honest))
+    for (const t of scenarios.run(engine, csv, s)) assert.ok(t.score < 70, `${name}: ${t.score}`);
+});
+
+test("мошеннические сценарии получают высокий риск", () => {
+  for (const [name, s] of Object.entries(scenarios.fraud))
+    for (const t of scenarios.run(engine, csv, s)) assert.ok(t.score >= 70, `${name}: ${t.score}`);
+});
+
+test("смена города: время в пути, написание и страна", () => {
+  const pair = (c1, t1, c2, t2) =>
+    score(parse(`${head}\nA,${t1},S,X,100,web,${c1},500\nB,${t2},S,Y,100,web,${c2},500`))[1].hits.city_jump ||
+    "";
+  const day = "2026-11-01 ";
+  assert.match(pair("Астана", day + "10:00:00", "Алматы", day + "10:00:00"), /так быстро не доехать/);
+  assert.match(pair("Актобе", day + "10:00:00", "Алматы", day + "12:05:00"), /так быстро не доехать/);
+  assert.match(pair("Алматы", day + "10:00:00", "London", day + "13:00:00"), /другая страна: Великобритания/);
+  assert.match(pair("Город1", day + "10:00:00", "Город2", day + "11:00:00"), /Смена города/);
+  assert.equal(pair("Астана", day + "10:00:00", "Алматы", day + "14:00:00"), "");
+  assert.equal(pair("г. Алматы", day + "10:00:00", "almaty", day + "10:01:00"), "");
+  assert.equal(pair("Алматы", day + "10:00:00", "Талгар", day + "10:20:00"), "");
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {

@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const files = ["config", "csv", "scoring", "network"];
+const files = ["config", "cities", "csv", "scoring", "network"];
 const code = files.map((f) => fs.readFileSync(path.join(root, "js", f + ".js"), "utf8")).join("\n");
 
 module.exports = {

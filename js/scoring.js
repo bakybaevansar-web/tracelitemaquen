@@ -6,14 +6,27 @@ const median = (a) => {
   const s = [...a].sort((x, y) => x - y);
   return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
 };
-// Одна очень крупная сумма. «Обычное» = медиана остальных операций счёта (входящих и исходящих);
+// Страна, из которой счёт обычно платит: нужна история хотя бы из трёх других операций.
+function usualCountry(list, t) {
+  const n = new Map();
+  for (const x of list) {
+    const c = x !== t && countryOf(x);
+    if (c) n.set(c, (n.get(c) || 0) + 1);
+  }
+  const top = [...n].sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] >= 3 ? top[0] : "";
+}
+// Одна очень крупная сумма. Операции в пределах суток не учитываем, иначе серия крупных переводов
+// сама стала бы «обычной». «Обычное» = медиана остальных операций счёта (входящих и исходящих);
 // если их меньше трёх, берём медиану по всему файлу, чтобы счёт без истории не выпадал из проверки.
 function markHuge(tx, out, inc) {
   const all = median(tx.map((t) => t.amount));
   for (const t of tx) {
     if (t.amount < HUGE_MIN) continue;
     const a = t.sender_account,
-      own = [...(out.get(a) || []), ...(inc.get(a) || [])].filter((x) => x !== t).map((x) => x.amount);
+      own = [...(out.get(a) || []), ...(inc.get(a) || [])]
+        .filter((x) => Math.abs(x.time - t.time) > 24 * H)
+        .map((x) => x.amount);
     const known = own.length >= 3,
       base = known ? median(own) : all;
     if (t.amount < HUGE_RATIO * base) continue;
@@ -38,9 +51,13 @@ function score(tx) {
           t.hits.threshold = `Сумма чуть ниже порога ${l.toLocaleString("ru-RU")} ₸`;
       const n = g.filter((x) => x.time <= t.time && x.time >= t.time - H / 6).length;
       if (n >= 4) t.hits.burst = `Серия: ${n} переводов за 10 минут`;
-      const p = g.filter((x) => x.time < t.time && x.time >= t.time - 2 * H && x.city !== t.city).pop();
-      if (p)
-        t.hits.city_jump = `Смена города: ${p.city} → ${t.city} за ${Math.round((t.time - p.time) / 6e4)} мин`;
+      const prev = g[g.indexOf(t) - 1],
+        trip = prev && impossibleTrip(prev, t);
+      if (trip) t.hits.city_jump = trip;
+      const country = countryOf(t),
+        home = usualCountry(g, t);
+      if (country && home && country !== home)
+        t.hits.country = `Непривычная страна: ${country}, обычно ${home}`;
     }
   }
   markHuge(tx, out, inc);
@@ -82,7 +99,8 @@ function score(tx) {
       for (const t of g) {
         const w = g.filter((x) => x.time <= t.time && x.time >= t.time - H),
           n = new Set(w.map((x) => x[other])).size;
-        if (n >= 5) for (const x of w) x.hits[key] = text(n);
+        const total = w.reduce((s, x) => s + x.amount, 0);
+        if (n >= 5 && total >= FAN_MIN) for (const x of w) x.hits[key] = text(n);
       }
   for (const g of out.values())
     for (let i = 1; i < g.length; i++) {
@@ -134,7 +152,7 @@ function score(tx) {
   for (const t of tx) {
     const k = Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
     t.score = Math.min(
-      k.every((x) => ["city_jump", "night", "new_large"].includes(x)) ? 65 : 100,
+      k.every((x) => SOFT.includes(x)) ? 65 : 100,
       k.reduce((s, x) => s + W[x], 0),
     );
     t.why =
