@@ -68,14 +68,14 @@ function draw(el, edges, sel) {
         const [x, y] = pos.get(t.sender_account),
           [u, v] = pos.get(t.receiver_account),
           a = (Math.atan2(v - y, u - x) * 180) / Math.PI,
-          c = hl.has(t) ? "#4da3ff" : color(t.score);
-        return `<g style="--i:${turn.get(t)}" data-e="${i}" data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}" role="img" aria-label="${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}"><line class="hit" x1="${x}" y1="${y}" x2="${u}" y2="${v}"/><line class="edge" pathLength="1" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text class="cap" ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}${hl.has(t) ? `<line class="flow" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="none"/>` : ""}<path class="tip" d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
+          c = hl.has(t) ? "#7fb2ff" : color(t.score);
+        return `<g style="--i:${turn.get(t)}" data-e="${i}" data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}" role="img" aria-label="${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}"><line class="hit" x1="${x}" y1="${y}" x2="${u}" y2="${v}"/><line class="edge" pathLength="1" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text class="cap" ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}${hl.has(t) ? `<line class="flow" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="none"/>` : ""}<path class="tip-arrow" d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
       })
       .join("") +
     [...pos]
       .map(
         ([a, [x, y]]) =>
-          `<circle data-n="${esc(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" ${ring ? outside(x, y, 24) : `x="${x + 16}" y="${y + 4}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
+          `<circle data-n="${esc(a)}" tabindex="${a === root ? 0 : -1}" role="button" aria-label="Счёт ${esc(a)}, риск ${acc.get(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" ${ring ? outside(x, y, 24) : `x="${x + 16}" y="${y + 4}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
       )
       .join("") +
     "</svg>";

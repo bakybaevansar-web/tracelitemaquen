@@ -18,7 +18,13 @@ fs.writeFileSync(file("results.csv"), resultsCsv(tx));
 
 const read = (p) => fs.readFileSync(file(p), "utf8");
 const page = read("index.html")
-  .replace(/<link rel="stylesheet" href="(.+?)">/, (_, p) => `<style>\n${read(p)}</style>`)
+  // В одном файле скрипты встроены в страницу, поэтому политика для отдельных файлов к нему не подходит.
+  .replace(/<!-- Страница не обращается.+?-->\n<meta http-equiv="Content-Security-Policy".+?>\n/s, "")
+  .replace(
+    /<link rel="stylesheet" href="(.+?)">/,
+    (_, p) =>
+      `<style>\n${read(p).replace(/url\("\.\.\/(fonts\/.+?)"\)/g, (_, font) => `url("data:font/woff2;base64,${fs.readFileSync(file(font)).toString("base64")}")`)}</style>`,
+  )
   .replace(/<script src="(.+?)"><\/script>/g, (_, p) => `<script>\n${read(p)}</script>`);
 fs.mkdirSync(file("dist"), { recursive: true });
 fs.writeFileSync(file("dist", "trace-lite.html"), page);

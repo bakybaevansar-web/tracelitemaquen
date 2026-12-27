@@ -1,7 +1,4 @@
 // Отчёт по одному счёту: таблица CSV или готовый файл PDF.
-const accountTx = (a) =>
-  tx.filter((t) => t.sender_account === a || t.receiver_account === a).sort((x, y) => x.time - y.time);
-
 function accountCsv(a) {
   const rows = [
     ["Счёт", a],
@@ -63,7 +60,7 @@ function graphImage(a, edges, chain) {
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   svg.style.color = INK;
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.textContent = `text{fill:${INK};font:14px monospace}`;
+  style.textContent = `text{fill:${INK};font:14px sans-serif}`;
   svg.prepend(style);
   const code = new XMLSerializer().serializeToString(svg).replaceAll("var(--bg)", "#fff");
   return new Promise((done) => {
@@ -155,6 +152,13 @@ async function accountPdf(a) {
     );
   });
 
+  if (heldOn(a) >= 1)
+    doc.text(
+      `Не списано средств, поступивших с высоким риском: ${money(heldOn(a))}. Это нижняя граница по данным файла.`,
+      { bold: true },
+    );
+  if (topOp(a).score >= 70 && tx.length <= MOMENT_MAX)
+    doc.text(momentAnswer({ account: a, op: null })[0], { color: MUTED });
   if (model()) {
     const t = topOp(a);
     doc.need(40);
@@ -211,7 +215,7 @@ async function accountPdf(a) {
   // Что проверить
   doc.heading("Рекомендуемые проверки");
   const checks = [...new Set(reasons.map((r) => CHECK[r.key]))];
-  if (!checks.length) doc.text("Дополнительная проверка не требуется.");
+  if (!checks.length) doc.text(NO_SIGNS);
   for (const c of checks) {
     doc.need(24);
     doc.c.strokeStyle = INK;
@@ -315,6 +319,15 @@ async function accountPdf(a) {
     );
   }
 
+  if (journal.length)
+    doc.text(
+      `Записей в журнале действий: ${journal.length}. Контрольная сумма последней: ${journal.at(-1).hash}`,
+      {
+        size: 10,
+        color: MUTED,
+      },
+    );
+
   // Ограничения и решение
   doc.heading("Ограничения оценки", 90);
   doc.text(
@@ -346,7 +359,7 @@ document.addEventListener("click", async (e) => {
     status = $("rs");
   status.textContent = "Отчёт формируется…";
   try {
-    await document.fonts?.ready;
+    await Promise.all(["400", "700"].map((w) => document.fonts?.load(`${w} 16px Onest`, "Отчёт 1 ₸")));
     const data = kind === "csv" ? accountCsv(a) : await accountPdf(a);
     await saveFile(`report-${a.replace(/[^\w-]/g, "_")}.${kind}`, data);
     $("rd").close();

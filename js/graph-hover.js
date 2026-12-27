@@ -13,14 +13,6 @@ const svgNode = (name, attrs, text) => {
   if (text !== undefined) el.textContent = text;
   return el;
 };
-const plural = (n, one, few, many) =>
-  n % 10 === 1 && n % 100 !== 11
-    ? one
-    : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20)
-      ? few
-      : many;
-const transfers = (n) => `${n} ${plural(n, "перевод", "перевода", "переводов")}`;
-const sumOf = (list) => list.reduce((s, t) => s + t.amount, 0);
 const overlap = (a, b) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -149,7 +141,7 @@ function focusOn(svg, target, point) {
         width: lw,
         height: lh,
         rx: 12 * k,
-        stroke: p.some((t) => hl.has(t)) ? "#4da3ff" : color(worst),
+        stroke: p.some((t) => hl.has(t)) ? "#7fb2ff" : color(worst),
       }),
     );
     text.setAttribute("x", place.x + 8 * k);
@@ -191,8 +183,6 @@ function focusOn(svg, target, point) {
   layer.dataset.missed = missed;
   layer.dataset.placed = order;
 }
-const shortTime = (t) =>
-  `${t.timestamp.slice(8, 10)}.${t.timestamp.slice(5, 7)} ${t.timestamp.slice(11, 16)}`;
 function edgeRows(list) {
   const [t] = list,
     way = [`${t.sender_account} → ${t.receiver_account}`];
@@ -222,7 +212,12 @@ function nodeRows(a, drawn) {
 // Возвращает подсветку к нажатой стрелке или убирает её совсем.
 function unfocus() {
   if (pinned && !pinned.svg.isConnected) pinned = null;
-  if (!pinned) return clearFocus();
+  if (!pinned) {
+    // Счёт, выбранный с клавиатуры, остаётся подсвеченным, даже если под неподвижной мышью сменился элемент.
+    const node = document.activeElement?.closest?.("svg circle[data-n]:focus-visible");
+    if (node && shown.has(node.ownerSVGElement)) return focusOn(node.ownerSVGElement, node);
+    return clearFocus();
+  }
   focusOn(pinned.svg, pinned.target, pinned.point);
 }
 // Наведение работает только на счетах. Стрелка на наведение не реагирует: её суммы открывает нажатие.
@@ -235,6 +230,41 @@ document.addEventListener("pointerover", (e) => {
   const before = focused?.key;
   focusOn(svg, target);
   freshTap = touch && focused.key !== before;
+});
+// С клавиатуры: стрелки выбирают ближайший счёт в этом направлении, Enter открывает профиль.
+document.addEventListener("focusin", (e) => {
+  const node = e.target.closest?.("svg [data-n]"),
+    svg = node?.ownerSVGElement;
+  if (svg && shown.has(svg) && !moving) focusOn(svg, node);
+});
+document.addEventListener("focusout", (e) => {
+  if (e.target.closest?.("svg [data-n]") && !e.relatedTarget?.closest?.("svg [data-n]")) unfocus();
+});
+document.addEventListener("keydown", (e) => {
+  const node = e.target.closest?.("svg circle[data-n]"),
+    svg = node?.ownerSVGElement;
+  if (!svg || !shown.has(svg)) return;
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    return openProfile(node.dataset.n);
+  }
+  const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  const { pos } = shown.get(svg),
+    [x, y] = pos.get(node.dataset.n);
+  let best = null,
+    bestCost = Infinity;
+  for (const [a, [u, v]] of pos) {
+    const along = (u - x) * way[0] + (v - y) * way[1],
+      aside = Math.abs((u - x) * way[1]) + Math.abs((v - y) * way[0]);
+    if (along > 1 && along + 2 * aside < bestCost) [best, bestCost] = [a, along + 2 * aside];
+  }
+  if (!best) return;
+  const next = svg.querySelector(`circle[data-n="${CSS.escape(best)}"]`);
+  node.setAttribute("tabindex", -1);
+  next.setAttribute("tabindex", 0);
+  next.focus();
 });
 document.addEventListener("pointerout", (e) => {
   if (e.pointerType !== "touch" && !e.relatedTarget) unfocus(); // указатель ушёл за пределы страницы

@@ -20,10 +20,25 @@ const {
   byPriority,
   momentScore,
   runAttacks,
+  BENCHMARK,
+  CHECK,
+  LEGIT,
+  analyse,
+  findOp,
+  reply,
+  topicAnswer,
+  topicsFor,
+  sha256,
+  addRecord,
+  brokenRecord,
+  ruleFeedback,
+  setStatus,
+  records,
 } = require("../scripts/engine");
 const engine = { parse, score };
 const scenarios = require("./scenarios");
 const { benchmark } = require("../scripts/benchmark");
+const questions = require("./questions");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -223,9 +238,70 @@ test("30 000 операций с крупным магазином считаю�
 });
 
 test("новые данные: 40 случайных файлов с известными ответами", () => {
-  const b = benchmark(40, 101);
-  assert.ok(b.recall >= 0.97, `полнота ${b.recall}`);
-  assert.ok(b.precision >= 0.85, `точность ${b.precision}`);
+  const b = benchmark(40, 101),
+    text = (v) => (100 * v).toFixed(1).replace(".", ",");
+  assert.ok(b.recall >= 0.97 && b.precision >= 0.85);
+  assert.deepEqual(
+    { recall: text(b.recall), precision: text(b.precision) },
+    BENCHMARK,
+    "числа в интерфейсе и README",
+  );
+});
+
+test("ассистент: вопросы и ожидаемые ответы", () => {
+  analyse(csv);
+  for (const [about, question, must, not] of questions) {
+    const op = findOp(about),
+      topic = { account: op ? op.sender_account : about, op: op || null };
+    const text = reply(question, topic)
+      .blocks.flatMap((b) => b.ask || b)
+      .join(" ")
+      .replace(/\s/g, " ");
+    assert.match(text, must, `${about || "файл"}: ${question}`);
+    if (not) assert.doesNotMatch(text, not, `${about || "файл"}: ${question}`);
+    assert.doesNotMatch(text, /undefined|NaN|\[object/, question);
+    // Ассистент не может назвать операцию или счёт, которых нет в файле.
+    for (const id of text.match(/\b(T\d{6}|ACC\d{4})\b/g) || [])
+      if (!question.includes(id))
+        assert.ok(id[0] === "T" ? findOp(id) : accounts(demo).has(id), `${question}: ${id}`);
+  }
+});
+
+test("ассистент: все темы работают для каждого счёта", () => {
+  analyse(csv);
+  for (const a of ["", ...accounts(demo).keys()]) {
+    const topic = { account: a, op: null };
+    for (const id of topicsFor(topic)) {
+      const text = topicAnswer(id, topic).flat().join(" ");
+      assert.ok(text.length > 20 && !/undefined|NaN/.test(text), `${a} ${id}`);
+    }
+  }
+  for (const k of Object.keys(RULES)) assert.ok(CHECK[k] && LEGIT[k], k);
+});
+
+test("журнал: контрольные суммы и защита от правки", () => {
+  const { createHash } = require("node:crypto");
+  for (const s of ["", "abc", "Отчёт ₸ 1", "x".repeat(200)])
+    assert.equal(sha256(s), createHash("sha256").update(s).digest("hex"));
+  analyse(csv);
+  addRecord("T000127", "check");
+  addRecord("T000127", "note", "документы запрошены");
+  addRecord("T000127", "confirmed");
+  assert.equal(brokenRecord(), 0);
+  records()[1].note = "документы получены";
+  assert.equal(brokenRecord(), 2);
+  records().splice(1, 1);
+  assert.equal(brokenRecord(), 2, "удалённая запись");
+});
+
+test("подсказка по весам появляется только после трёх заключений", () => {
+  analyse(csv);
+  setStatus("T000257", "false");
+  setStatus("T000258", "false");
+  assert.ok(ruleFeedback().every((r) => !r.advice));
+  setStatus("T000259", "false");
+  const r = ruleFeedback().find((x) => x.name === "Сбор средств");
+  assert.deepEqual(r.advice, { weight: 40, before: 41, after: 39 });
 });
 
 test("ML-модель: повторяемый результат и согласие с правилами", () => {
