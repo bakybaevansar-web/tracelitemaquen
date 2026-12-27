@@ -9,12 +9,12 @@ let tx,
 const marked = new Set();
 function table(el, rows) {
   el.innerHTML =
-    "<tr><th>ID<th>Откуда → куда<th>Сумма, ₸<th>Схема<th>Риск</tr>" +
+    '<tr class="hd"><th>ID<th>Откуда → куда<th>Сумма, ₸<th>Схема<th>Риск</tr>' +
     rows
       .map((t) => {
         const id = esc(t.transaction_id),
           on = marked.has(t.transaction_id);
-        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td>${schemeTag(t)}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="5" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td>${schemeTag(t)}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="5" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
       })
       .join("");
 }
@@ -140,12 +140,16 @@ function graphView(focus) {
   const top = tx
     .filter((t) => t.sender_account === sel || t.receiver_account === sel)
     .sort((a, b) => b.score - a.score)[0];
-  if (top)
-    $("why").textContent =
-      `Риск счёта ${sel}: ${acc.get(sel)} (${level(acc.get(sel))}). ` +
-      (top.score
-        ? `Самая рискованная операция ${top.transaction_id} (${top.sender_account === sel ? "отправитель" : "получатель"}): ${top.why}`
-        : "Признаки риска не сработали");
+  $("why").innerHTML =
+    `<p class="risk-title">Счёт ${esc(sel)}: риск ${acc.get(sel)}, ${level(acc.get(sel))}</p>` +
+    (top?.score
+      ? `<p class="hint">Самая рискованная операция: ${esc(top.transaction_id)}, счёт ${top.sender_account === sel ? "отправил" : "получил"} ${money(top.amount)}</p><ul>${ruleKeys(
+          top,
+        )
+          .slice(0, 3)
+          .map((k) => `<li>${esc(top.hits[k])}</li>`)
+          .join("")}</ul>`
+      : "<p>Признаки риска не сработали.</p>");
   let seen = new Set([sel]);
   for (let i = 0; i < +$("st").value; i++) {
     const add = new Set(seen);
@@ -180,7 +184,7 @@ function chainView() {
     ["Минут", Math.round((l.time - f.time) / 6e4)],
     ["Счетов", c.length + 1],
   ]
-    .map(([k, v]) => `<span class="card">${k}<br><b style="font-size:26px">${v}</b></span>`)
+    .map(([k, v]) => `<span class="card">${k}<b class="num">${v}</b></span>`)
     .join(
       "",
     )}</div><div class="ribbon">${link(f.sender_account)}<small>источник</small></span>${c.map((t, i) => `<span class="hop" style="--d:${i * 0.45}s"><b>${money(t.amount)}</b><i></i>${i ? `через ${Math.round((t.time - c[i - 1].time) / 6e4)} мин` : t.timestamp.slice(11, 16)}<br>${Math.round((t.amount / f.amount) * 100)}% от входа</span>${link(t.receiver_account)}<small>${i === c.length - 1 ? "получатель" : "посредник"}</small></span>`).join("")}</div>`;
@@ -190,23 +194,31 @@ function load(text) {
   try {
     tx = score(parse(text));
   } catch (e) {
-    $("sum").textContent = "Ошибка: " + e.message + ". Показаны прежние данные.";
+    $("err").textContent = "Ошибка: " + e.message + ". Показаны прежние данные.";
     return;
   }
+  $("err").textContent = "";
   marked.clear();
   acc = accounts(tx);
   ch = chains(tx);
+  const amount = (l) => tx.filter((t) => level(t.score) === l).length;
+  const stat = (name, value) => `<span class="card">${name}<b class="num">${value}</b></span>`;
+  const riskStat = (l, name, s, main) =>
+    `<span class="card ${main}" data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="--c:${color(s)}">${name}<b class="num">${amount(l)}</b></span>`;
   $("sum").innerHTML =
-    `<span class="cards">${[["Операций", tx.length], ["Счетов", acc.size], ["Общая сумма", money(tx.reduce((s, t) => s + t.amount, 0))], ...["высокий", "средний", "низкий"].map((l) => [l[0].toUpperCase() + l.slice(1) + " риск", tx.filter((t) => level(t.score) === l).length, l])].map(([k, v, l]) => `<span class="card"${l ? ` data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="cursor:pointer;border-top:3px solid ${color(l === "высокий" ? 70 : l === "средний" ? 40 : 0)}"` : ""}>${k}<br><b style="font-size:22px;pointer-events:none">${v}</b></span>`).join("")}</span>`;
+    `<div class="cards stats">${riskStat("высокий", "Высокий риск: проверить первыми", 70, "main")}${riskStat("средний", "Средний риск", 40, "")}${riskStat("низкий", "Низкий риск", 0, "")}${stat("Операций", tx.length)}${stat("Счетов", acc.size)}${stat("Общая сумма", money(tx.reduce((s, t) => s + t.amount, 0)))}</div>`;
   $("ac").innerHTML = [...acc]
     .map(([a, s]) => `<option value="${esc(a)}">${esc(a)}, риск ${s}</option>`)
     .join("");
-  $("ch").innerHTML = ch
-    .map(
-      (c, i) =>
-        `<option value="${i}">${esc([c[0].sender_account, ...c.map((t) => t.receiver_account)].join(" → "))}</option>`,
-    )
-    .join("");
+  $("ch").innerHTML =
+    `<option value="">${ch.length ? "Выберите цепочку" : "Цепочек нет"}</option>` +
+    ch
+      .map(
+        (c, i) =>
+          `<option value="${i}">${esc([c[0].sender_account, ...c.map((t) => t.receiver_account)].join(" → "))}</option>`,
+      )
+      .join("");
+  if (ch.length) $("ac").value = ch[0][1].sender_account; // сразу показываем цепочку посредников
   findSchemes();
   risks();
   graphView();
@@ -225,7 +237,10 @@ $("ch").onchange = () => {
 };
 $("file").onchange = async (e) => {
   const f = e.target.files[0];
-  if (f) load(await f.text());
+  if (!f) return;
+  load(await f.text());
+  if (!$("err").textContent) $("fn").textContent = `Открыт файл ${f.name}. Он не покидает браузер.`;
+  e.target.value = ""; // чтобы исправленный файл с тем же именем можно было выбрать снова
 };
 window.claude?.use?.("downloads")?.then((d) => {
   if (d) {

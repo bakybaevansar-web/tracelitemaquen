@@ -2,9 +2,10 @@
 const OWN_BADGE =
   '<span class="own" title="Этого признака нет в примерах условия, его придумала команда">наш признак</span>';
 
+const ruleKeys = (t) => Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
 // Причины операции с баллами каждого признака и итоговой суммой.
 function scoreBreakdown(t) {
-  const keys = Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
+  const keys = ruleKeys(t);
   if (!keys.length) return "<p>Признаки риска не сработали: 0 баллов.</p>";
   const top = keys.slice(0, 3),
     rest = keys.slice(3),

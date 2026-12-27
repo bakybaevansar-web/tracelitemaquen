@@ -1,203 +1,240 @@
 @import url("https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Mono&display=swap");
+/* Переменные: размеры текста 13/15/22/32/40, отступы кратны 8, скругления 8 и 999. */
 :root {
-  --bg: #f6f8f9;
-  --fg: #14232b;
-  --line: #c9d3d8;
-  box-sizing: border-box;
-  padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #101b21;
-    --fg: #e6edf0;
-    --line: #344750;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #101b21;
-  --fg: #e6edf0;
-  --line: #344750;
   color-scheme: dark;
+  --bg: #14181f;
+  --panel: #1a2029;
+  --hover: #1d2430;
+  --fg: #dfe5ec;
+  --line: #2b333f;
+  --blue: #4da3ff;
+  --action: #1565c0;
+  --stamp: #ff5c5c;
+  --r: 8px;
+  --pill: 999px;
+  --control: 40px;
+  background: var(--bg);
+}
+* {
+  box-sizing: border-box;
 }
 body {
   background: var(--bg);
   color: var(--fg);
   font:
-    15px/1.5 system-ui,
+    15px/1.55 "PT Sans",
+    system-ui,
     sans-serif;
   margin: 0 auto;
-  max-width: 1000px;
-  padding: 16px;
+  max-width: 1072px;
+  padding: 24px 16px 48px;
 }
 h1 {
-  font-size: 24px;
+  font-size: 32px;
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+h2,
+h3 {
+  font-size: 22px;
+  line-height: 28px;
 }
 h2 {
-  font-size: 18px;
-  margin-top: 32px;
+  margin: 48px 0 16px;
   border-top: 1px solid var(--line);
-  padding-top: 16px;
+  padding-top: 24px;
 }
-input,
-select,
-button {
-  font: inherit;
-  color: inherit;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 6px;
-  max-width: 100%;
-}
-.s {
-  overflow: auto;
-  max-height: 420px;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-td,
-th {
-  border-bottom: 1px solid var(--line);
-  padding: 6px;
-  text-align: left;
-  white-space: nowrap;
-}
-td:last-child {
-  text-align: center;
-}
-svg {
-  display: block;
-}
-svg text {
-  fill: var(--fg);
-  font-size: 12px;
-}
-.help[aria-pressed="true"] {
-  background: #1565c0;
-  color: #fff;
-}
-[data-n] {
-  cursor: pointer;
-}
-.cards {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.card {
-  border: 1px solid var(--line);
-  padding: 8px;
-  flex: 1;
-  min-width: 180px;
-}
-.acc {
-  border: 0;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
-}
-.info[data-show="in"] tr.out,
-.info[data-show="out"] tr.in {
-  display: none;
-}
-.help {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  font-weight: 700;
-  cursor: pointer;
-}
-button[aria-pressed="true"] {
-  background: #1565c0;
-  color: #fff;
+h3 {
+  margin: 8px 0 16px;
 }
 summary {
   cursor: pointer;
 }
 summary h2 {
   display: inline-block;
-}
-:root:root:root {
-  color-scheme: dark;
-  --bg: #14181f;
-  --fg: #dfe5ec;
-  --line: #2b333f;
-  --stamp: #ff5c5c;
-  --blue: #4da3ff;
-}
-html {
-  background: var(--bg);
-}
-body {
-  background: var(--bg);
-  font:
-    15px/1.55 "PT Sans",
-    system-ui,
-    sans-serif;
-  max-width: 1040px;
-}
-h1 {
-  font-size: clamp(24px, 4vw, 32px);
-  line-height: 1.2;
-  margin: 8px 0;
-}
-h2 {
-  font-size: 19px;
-  margin-top: 40px;
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-summary h2 {
   border: 0;
   margin: 0;
   padding: 0;
 }
 details {
-  margin: 12px 0;
+  margin: 16px 0;
 }
-.cards {
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
+.lead {
+  max-width: 60ch;
+  margin: 0 0 16px;
 }
-.card {
-  border: 0;
-  background: #1a2029;
-  padding: 12px 16px;
-  min-width: 130px;
-}
+
+/* Поля и кнопки */
 input,
 select,
-button {
-  border-radius: 4px;
-  background: #1a2029;
-  padding: 7px 10px;
+button,
+.btn {
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 7px 12px;
+  min-height: var(--control);
+  max-width: 100%;
 }
-button {
+button,
+.btn {
   cursor: pointer;
 }
-button:hover {
+button:hover,
+.btn:hover {
   border-color: var(--blue);
 }
-:focus-visible {
+:focus-visible,
+.btn:focus-within {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+button[aria-pressed="true"] {
+  background: var(--action);
+  color: #fff;
+}
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.primary {
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 7px 20px;
+}
+.quiet {
+  background: transparent;
+  min-height: 44px;
+}
+/* Поле файла лежит поверх кнопки невидимым, поэтому работает и мышь, и клавиатура. */
+.btn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.bar #q,
+.bar #gs {
+  flex: 1 1 200px;
+}
+.help {
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-size: 15px;
+  font-weight: 700;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+.acc {
+  border: 0;
+  text-decoration: underline;
+  padding: 0;
+  min-height: 28px;
+}
+.tag {
+  padding: 2px 10px;
+  min-height: 28px;
+  border-radius: var(--pill);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Карточки */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.card {
+  background: var(--panel);
+  padding: 16px;
+}
+.card b.num {
+  display: block;
+  font-size: 22px;
+  line-height: 28px;
+  pointer-events: none;
+}
+.stats {
+  grid-template-columns: 2fr repeat(5, auto);
+}
+.stats .card[data-l] {
+  cursor: pointer;
+  box-shadow: inset 0 3px var(--c);
+}
+.stats .card[data-l]:hover {
+  background: var(--hover);
+}
+.stats .card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.stats .main b.num {
+  font-size: 40px;
+  line-height: 44px;
+  color: var(--c);
+}
+
+/* Таблицы */
+.s {
+  overflow: auto;
+  max-height: 460px;
+}
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+td,
 th {
-  border-bottom: 1px solid var(--fg);
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-bottom-color: var(--fg);
   font-size: 13px;
 }
 td {
-  border-bottom: 1px solid var(--line);
-  padding: 10px 6px;
   font-variant-numeric: tabular-nums;
 }
+tr[data-row] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+tr[data-row] td {
+  height: 46px;
+}
 tr[data-row]:hover {
-  background: #1d2430;
+  background: var(--hover);
 }
 tr[data-row] td:nth-child(-n + 2),
 .acc,
@@ -206,20 +243,52 @@ svg text,
 #ac {
   font-family: "PT Mono", ui-monospace, monospace;
 }
+.ops th:nth-child(3),
 tr[data-row] td:nth-child(3),
-th:nth-child(3) {
+.ops th:last-child,
+tr[data-row] td:last-child {
   text-align: right;
+}
+.ops th:nth-child(3),
+tr[data-row] td:nth-child(3) {
   padding-right: 24px;
 }
 tr[data-row] td:last-child b {
   display: inline-block;
-  min-width: 2.4em;
+  min-width: 3em;
   border-left: 4px solid currentColor;
   padding-left: 8px;
+  text-align: right;
 }
-.lead {
-  max-width: 60ch;
+.info[data-show="in"] tr.out,
+.info[data-show="out"] tr.in {
+  display: none;
 }
+
+#ch {
+  display: block;
+  margin: 16px 0;
+}
+
+/* Граф */
+svg {
+  display: block;
+}
+svg text {
+  fill: var(--fg);
+  font-size: 14px;
+}
+[data-n] {
+  cursor: pointer;
+}
+#why {
+  max-width: 680px;
+}
+.risk-title {
+  font-weight: 700;
+  margin: 0;
+}
+
 .ribbon {
   display: flex;
   align-items: center;
@@ -271,8 +340,8 @@ tr.mk td:first-child::after {
   padding: 0 6px;
   border: 2px solid var(--stamp);
   color: var(--stamp);
-  border-radius: 3px;
-  font-size: 12px;
+  border-radius: var(--pill);
+  font-size: 13px;
 }
 .who {
   display: grid;
@@ -324,7 +393,7 @@ svg .dim {
 }
 .reasons {
   border-left: 4px solid;
-  background: #1a2029;
+  background: var(--panel);
   padding: 10px 14px;
   margin: 12px 0;
 }
@@ -354,9 +423,9 @@ tr[data-row] {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--blue);
-  border-radius: 3px;
+  border-radius: var(--pill);
   color: var(--blue);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .why {
@@ -436,12 +505,6 @@ tr[data-row] {
     overflow: visible;
   }
 }
-.tag {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  white-space: nowrap;
-}
 .choice {
   display: grid;
   gap: 8px;
@@ -449,4 +512,97 @@ tr[data-row] {
 }
 .choice button {
   text-align: left;
+}
+
+/* Телефон: вместо широкой таблицы две строки на операцию, риск всегда виден. */
+@media (max-width: 640px) {
+  :root {
+    --control: 44px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .bar > select,
+  .bar > input,
+  .bar > button,
+  .bar > .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .bar > #lv,
+  .bar > #so,
+  .bar > #ac,
+  .bar > #st {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .stats,
+  #cg .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats .main,
+  .stats .card:last-child {
+    grid-column: 1 / -1;
+  }
+  .help {
+    width: 44px;
+    height: 44px;
+  }
+  .ops,
+  .ops tbody {
+    display: block;
+  }
+  .ops tr.hd {
+    display: none;
+  }
+  .ops tr[data-row] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ops tr[data-row] td {
+    border: 0;
+    padding: 0;
+    height: auto;
+    text-align: left;
+  }
+  .ops tr[data-row] td:nth-child(1) {
+    order: 3;
+    font-size: 13px;
+  }
+  .ops tr[data-row] td:nth-child(2) {
+    order: 1;
+  }
+  .ops tr[data-row] td:nth-child(5) {
+    order: 2;
+    text-align: right;
+  }
+  .ops tr[data-row] td:nth-child(3) {
+    order: 4;
+    text-align: right;
+  }
+  .ops tr[data-row] td:nth-child(3)::after {
+    content: " ₸";
+  }
+  .ops tr[data-row] td:nth-child(4) {
+    order: 5;
+  }
+  .ops tr[data-row] td:nth-child(4):empty {
+    display: none;
+  }
+  .ops tr:not([data-row]):not(.hd):not([hidden]),
+  .ops td[colspan] {
+    display: block;
+  }
+  .tag {
+    min-height: 32px;
+  }
+}
+@media print {
+  #report th {
+    position: static;
+    background: none;
+  }
 }

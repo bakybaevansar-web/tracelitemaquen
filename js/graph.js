@@ -22,7 +22,7 @@ function draw(el, edges, sel) {
     const g = [...lv.keys()].filter((a) => lv.get(a) === l);
     for (let i = 0; i < g.length; i += 7) rows.push(g.slice(i, i + 7));
   }
-  const W = Math.max(360, ...rows.map((r) => r.length * 105)),
+  const W = Math.max(360, ...rows.map((r) => r.length * 120)),
     pos = new Map();
   rows.forEach((r, j) => r.forEach((a, i) => pos.set(a, [(W * (i + 0.5)) / r.length, 40 + j * 120])));
   // Место подписи на стрелке: у счёта с многими связями сдвигаем подписи к краям и чередуем высоту.
@@ -75,6 +75,9 @@ function draw(el, edges, sel) {
       )
       .join("") +
     "</svg>";
+  // Если граф шире экрана, сразу показываем главный счёт по центру.
+  const main = pos.get(sel);
+  if (main) requestAnimationFrame(() => (el.scrollLeft = main[0] - el.clientWidth / 2));
 }
 const focusNode = (n) => {
   const svg = n.ownerSVGElement,

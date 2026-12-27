@@ -6,18 +6,19 @@
 <link rel="stylesheet" href="css/style.css">
 <h1>Операции, требующие проверки</h1>
 <p class="lead">Помощник аналитика. Оценка риска не является выводом о нарушении: решение принимает человек. Данные вымышленные.</p>
-<p><label>Свой CSV (обрабатывается в браузере): <input type="file" id="file" accept=".csv"></label> <button id="dl" title="Скор каждой операции из файла, для жюри" hidden>Скачать оценки всех операций (results.csv)</button></p>
-<p id="sum" role="status"></p>
+<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Скор каждой операции из файла, для жюри" hidden>Скачать results.csv</button> <span class="hint" id="fn">Сейчас открыт демо-файл. Ваш файл не покидает браузер.</span></div>
+<p id="err" role="alert"></p>
+<div id="sum" role="status"></div>
 <h2>Риски <button class="help" data-help aria-label="Как считается риск" title="Как считается риск">?</button></h2>
-<p><select id="lv" aria-label="Уровень"><option value="высокий">Высокий риск</option><option value="средний">Средний</option><option value="низкий">Низкий</option><option value="" selected>Все операции</option><option value="m">Отмеченные для проверки</option></select> <select id="so" aria-label="Сортировка"><option value="score">По риску</option><option value="amount">По сумме</option></select> <select id="sc" aria-label="Схема"></select> <input id="q" placeholder="Счёт, ID или город"></p>
+<div class="bar"><select id="lv" aria-label="Уровень"><option value="высокий">Высокий риск</option><option value="средний">Средний</option><option value="низкий">Низкий</option><option value="" selected>Все операции</option><option value="m">Отмеченные для проверки</option></select> <select id="so" aria-label="Сортировка"><option value="score">По риску</option><option value="amount">По сумме</option></select> <select id="sc" aria-label="Схема"></select> <input id="q" placeholder="Счёт, ID или город" aria-label="Поиск по операциям"></div>
 <p class="hint">Один щелчок по операции показывает причины, двойной открывает граф связей и посредников. Метка схемы показывает всю группу связанных счетов.</p>
-<div class="s"><table id="tb"></table></div>
+<div class="s"><table id="tb" class="ops"></table></div>
 <h2 id="gr">Граф связей</h2>
-<p><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <span id="gm" role="status"></span></p>
-<p><select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-report>Скачать отчёт по счёту</button></p>
-<p id="why"></p><details style="font-size:13px;opacity:.7"><summary style="cursor:pointer">Как читать граф</summary><div>Читайте сверху вниз: сверху те, кто переводил, в центре выбранный счёт (крупный круг), снизу получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы увидеть, от кого он получил деньги и кому отправил.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
+<div class="bar"><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-report>Скачать отчёт по счёту</button></div>
+<p id="gm" role="status"></p>
+<div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Читайте сверху вниз: сверху те, кто переводил, в центре выбранный счёт (крупный круг), снизу получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы увидеть, от кого он получил деньги и кому отправил.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
 <details><summary>История переводов счёта</summary><div id="gi"></div></details>
-<details open><summary><h2>Цепочки посредников</h2></summary><select id="ch" aria-label="Цепочка"></select><div class="s" id="cg"></div><div class="s"><table id="ct"></table></div></details>
+<details open><summary><h2>Цепочки посредников</h2></summary><select id="ch" aria-label="Цепочка"></select><div class="s" id="cg"></div><div class="s"><table id="ct" class="ops"></table></div></details>
 <h2 id="limits">Где система может ошибаться</h2>
 <p class="lead">Высокий скор означает «посмотрите внимательнее», а не «мошенник». Вот когда честный человек может попасть в список, а нарушитель нет.</p>
 <div class="cards">
