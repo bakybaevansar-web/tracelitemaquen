@@ -343,3 +343,10 @@ td.reason:last-child {
   text-align: left;
   min-width: 260px;
 }
+.hint {
+  font-size: 13px;
+  opacity: 0.75;
+}
+tr[data-row] {
+  touch-action: manipulation;
+}

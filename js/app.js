@@ -14,7 +14,7 @@ function table(el, rows) {
       .map((t) => {
         const id = esc(t.transaction_id),
           on = marked.has(t.transaction_id);
-        return `<tr data-row class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.<br><b>Причины:</b> ${esc(t.why)}<br><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.<br><b>Причины:</b> ${esc(t.why)}<br><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
       })
       .join("");
 }
@@ -28,6 +28,32 @@ function toggle(e) {
 document.addEventListener("click", toggle);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter") toggle(e);
+});
+// Двойной щелчок по операции: граф её счёта и вся цепочка посредников, если операция в неё входит.
+function openInGraph(t) {
+  const n = ch.findIndex((c) => c.includes(t));
+  $("ch").value = n >= 0 ? n : "";
+  $("ac").value = t.sender_account;
+  $("st").value = "1";
+  $("gs").value = "";
+  graphView(t);
+  const chain = ch[n];
+  const middle = chain ? chain.slice(1).map((x) => x.sender_account) : [];
+  $("gm").textContent =
+    `Операция ${t.transaction_id}: ${t.sender_account} → ${t.receiver_account}, ${money(t.amount)}, риск ${t.score}. ` +
+    (chain
+      ? `Входит в цепочку из ${chain.length} переводов, посредники: ${middle.join(", ")}.`
+      : `В цепочку посредников не входит. Роль отправителя: ${role(t.sender_account)}, получателя: ${role(t.receiver_account)}.`);
+  $("gr").scrollIntoView({ behavior: "smooth" });
+}
+// Пояснение относится к одной операции, поэтому при другом выборе его убираем.
+for (const id of ["ac", "ch", "file"]) $(id).addEventListener("change", () => ($("gm").textContent = ""));
+document.addEventListener("dblclick", (e) => {
+  const id = e.target.closest?.("tr[data-row]")?.dataset.row;
+  const t = id && tx.find((x) => x.transaction_id === id);
+  if (!t) return;
+  getSelection()?.removeAllRanges();
+  openInGraph(t);
 });
 const money = (v) => Math.round(v).toLocaleString("ru-RU") + " ₸";
 function reasonsBlock(a) {
@@ -90,7 +116,8 @@ function risks() {
       .sort((a, b) => ($("so").value === "amount" ? b.amount - a.amount : b.score - a.score)),
   );
 }
-function graphView() {
+// focus: операция, по которой открыли граф; её стрелка выделяется всегда.
+function graphView(focus) {
   const sel = $("ac").value;
   const has = (c) => c && c.some((t) => t.sender_account === sel || t.receiver_account === sel),
     n = has(ch[$("ch").value]) ? +$("ch").value : ch.findIndex(has);
@@ -104,6 +131,7 @@ function graphView() {
     $("cg").textContent = `Счёт ${sel} не входит ни в одну цепочку посредников`;
     $("ct").innerHTML = "";
   }
+  if (focus?.transaction_id) hl.add(focus);
   $("gi").innerHTML = info(sel);
   const top = tx
     .filter((t) => t.sender_account === sel || t.receiver_account === sel)
@@ -123,7 +151,7 @@ function graphView() {
     }
     seen = add;
   }
-  const e = tx.filter((t) => seen.has(t.sender_account) && seen.has(t.receiver_account)),
+  const e = tx.filter((t) => hl.has(t) || (seen.has(t.sender_account) && seen.has(t.receiver_account))),
     own = (t) => t.sender_account === sel || t.receiver_account === sel;
   draw(
     $("g"),

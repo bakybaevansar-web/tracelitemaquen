@@ -10,11 +10,12 @@
 <p id="sum" role="status"></p>
 <h2>Риски</h2>
 <p><select id="lv" aria-label="Уровень"><option value="высокий">Высокий риск</option><option value="средний">Средний</option><option value="низкий">Низкий</option><option value="" selected>Все операции</option><option value="m">Отмеченные для проверки</option></select> <select id="so" aria-label="Сортировка"><option value="score">По риску</option><option value="amount">По сумме</option></select> <input id="q" placeholder="Счёт, ID или город"></p>
+<p class="hint">Один щелчок по операции показывает причины, двойной открывает граф связей и посредников.</p>
 <div class="s"><table id="tb"></table></div>
 <h2 id="gr">Граф связей</h2>
 <p><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <span id="gm" role="status"></span></p>
 <p><select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select></p>
-<p id="why"></p><details style="font-size:13px;opacity:.7"><summary style="cursor:pointer">Как читать граф</summary><div>Читайте сверху вниз: сверху те, кто переводил, в центре выбранный счёт (крупный круг), снизу получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы увидеть, от кого он получил деньги и кому отправил.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий.</div></details><div class="s" id="g"></div>
+<p id="why"></p><details style="font-size:13px;opacity:.7"><summary style="cursor:pointer">Как читать граф</summary><div>Читайте сверху вниз: сверху те, кто переводил, в центре выбранный счёт (крупный круг), снизу получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы увидеть, от кого он получил деньги и кому отправил.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
 <details><summary>История переводов счёта</summary><div id="gi"></div></details>
 <details open><summary><h2>Цепочки посредников</h2></summary><select id="ch" aria-label="Цепочка"></select><div class="s" id="cg"></div><div class="s"><table id="ct"></table></div></details>
 <dialog id="dg" style="max-width:min(560px,90vw);background:var(--bg);color:var(--fg)"><h3 id="dh"></h3><p id="dt" style="white-space:pre-wrap"></p><p>Черновик для аналитика: проверьте факты, решение принимает человек.</p><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
