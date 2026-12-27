@@ -11,6 +11,7 @@ const {
   accounts,
   accountReasons,
   chains,
+  groups,
   resultsCsv,
 } = require("../scripts/engine");
 
@@ -73,6 +74,17 @@ test("причина относится к правильной стороне �
 
 test("у каждого признака есть вес и описание для справки", () => {
   assert.deepEqual(Object.keys(RULES).sort(), Object.keys(W).sort());
+});
+
+test("группы связанных счетов", () => {
+  const big = groups(demo).filter((g) => g.accounts.length >= 3);
+  assert.deepEqual(
+    big.map((g) => g.accounts.length),
+    [8, 7, 6, 5, 5, 5, 3],
+  );
+  assert.equal(big[0].scheme, "Сбор средств на ACC0950");
+  assert.equal(big[6].scheme, "Деньги идут по кругу");
+  assert.deepEqual(groups([]), []);
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {

@@ -436,3 +436,19 @@ tr[data-row] {
     overflow: visible;
   }
 }
+.group {
+  text-align: left;
+  border-radius: 0;
+  min-width: 220px;
+}
+.group:hover {
+  background: #1d2430;
+}
+.choice {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.choice button {
+  text-align: left;
+}

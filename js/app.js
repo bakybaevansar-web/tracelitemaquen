@@ -75,7 +75,7 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-rep="pdf" data-a="${esc(a)}">Отчёт в PDF</button> <button data-rep="csv" data-a="${esc(a)}">Отчёт в CSV</button></p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Только получил</button> <button data-f="out">Только отправил</button></p>
   <div class="s" style="max-height:320px"><table><tr><th>Время<th>Что<th>Счёт<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {
@@ -205,6 +205,7 @@ function load(text) {
     )
     .join("");
   risks();
+  groupsView();
   graphView();
 }
 $("lv").onchange = $("so").onchange = $("q").oninput = risks;

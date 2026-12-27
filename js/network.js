@@ -78,3 +78,40 @@ function chains(tx) {
     }
   return res;
 }
+// Группы счетов, связанных переводами с высоким риском (компоненты связности графа).
+// Обычные переводы не берём: через них связаны почти все счета, и группа теряет смысл.
+function groups(tx) {
+  const edges = tx.filter((t) => t.score >= 70),
+    parent = new Map();
+  const find = (a) => {
+    if (!parent.has(a)) parent.set(a, a);
+    while (parent.get(a) !== a) a = parent.get(a);
+    return a;
+  };
+  for (const t of edges) parent.set(find(t.sender_account), find(t.receiver_account));
+  const byRoot = new Map();
+  for (const t of edges) {
+    const root = find(t.sender_account);
+    (byRoot.get(root) || byRoot.set(root, []).get(root)).push(t);
+  }
+  return [...byRoot.values()]
+    .map((list) => {
+      const degree = new Map();
+      for (const t of list)
+        for (const a of [t.sender_account, t.receiver_account]) degree.set(a, (degree.get(a) || 0) + 1);
+      const center = [...degree].reduce((x, y) => (y[1] > x[1] ? y : x))[0];
+      return { edges: list, accounts: [...degree.keys()], center, scheme: schemeName(list, center) };
+    })
+    .sort((x, y) => y.accounts.length - x.accounts.length);
+}
+function schemeName(list, center) {
+  const has = (k) => list.some((t) => t.hits[k]);
+  const names = [
+    has("cycle") && "Деньги идут по кругу",
+    has("fan_in") && `Сбор средств на ${center}`,
+    has("fan_out") && `Веерная рассылка с ${center}`,
+    has("split_out") && `Транзит по частям через ${center}`,
+    !has("cycle") && has("transit_out") && "Цепочка посредников",
+  ].filter(Boolean);
+  return names.join(" + ") || "Связанные крупные переводы";
+}

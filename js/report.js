@@ -80,10 +80,20 @@ function accountPage(a) {
   svg.setAttribute("viewBox", `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`);
 }
 
+// Одна кнопка отчёта открывает выбор формата.
+let reportAccount = "";
 document.addEventListener("click", (e) => {
-  const kind = e.target.dataset?.rep;
+  const button = e.target.closest?.("[data-report]");
+  if (!button) return;
+  reportAccount = button.dataset.report || $("ac").value;
+  $("rh").textContent = `Отчёт по счёту ${reportAccount}`;
+  $("rd").showModal();
+});
+document.addEventListener("click", (e) => {
+  const kind = e.target.closest?.("[data-rep]")?.dataset.rep;
   if (!kind) return;
-  const a = e.target.dataset.a || $("ac").value;
+  const a = reportAccount;
+  $("rd").close();
   if (kind === "csv") {
     dl?.save({ filename: `report-${a.replace(/[^\w-]/g, "_")}.csv`, data: accountCsv(a) }).catch(() => {});
     return;

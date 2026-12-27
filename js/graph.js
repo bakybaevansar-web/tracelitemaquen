@@ -25,21 +25,53 @@ function draw(el, edges, sel) {
   const W = Math.max(360, ...rows.map((r) => r.length * 105)),
     pos = new Map();
   rows.forEach((r, j) => r.forEach((a, i) => pos.set(a, [(W * (i + 0.5)) / r.length, 40 + j * 120])));
+  // Место подписи на стрелке: у счёта с многими связями сдвигаем подписи к краям и чередуем высоту.
+  const links = (a) => edges.filter((t) => t.sender_account === a || t.receiver_account === a).length;
+  const at = (t, i) => {
+    const s = links(t.sender_account),
+      r = links(t.receiver_account);
+    if (Math.max(s, r) < 3) return 0.5;
+    const near = i % 2 ? 0.4 : 0.22;
+    return s <= r ? near : 1 - near;
+  };
+  // Замкнутый круг переводов рисуем кольцом: сверху вниз он выглядел бы как прямая линия.
+  const names = [...pos.keys()],
+    count = (key, a) => edges.filter((t) => t[key] === a).length;
+  const ring =
+    names.length >= 3 &&
+    edges.length === names.length &&
+    names.every((a) => count("sender_account", a) === 1 && count("receiver_account", a) === 1);
+  if (ring) {
+    let a = root;
+    names.forEach((_, i) => {
+      const angle = (2 * Math.PI * i) / names.length - Math.PI / 2;
+      pos.set(a, [210 + 110 * Math.cos(angle), 150 + 110 * Math.sin(angle)]);
+      a = edges.find((t) => t.sender_account === a).receiver_account;
+    });
+  }
+  // В кольце подписи стоят снаружи, чтобы не перекрывать стрелки.
+  const outside = (x, y, gap) => {
+    const dx = x - 210,
+      dy = y - 150,
+      d = Math.hypot(dx, dy) || 1,
+      anchor = dx > 20 ? "start" : dx < -20 ? "end" : "middle";
+    return `x="${x + (dx / d) * gap}" y="${y + (dy / d) * gap + 4}" text-anchor="${anchor}"`;
+  };
   el.innerHTML =
-    `<svg width="${W}" height="${80 + (rows.length - 1) * 120}" style="margin:auto">` +
+    `<svg width="${W + 60}" height="${ring ? 300 : 80 + (rows.length - 1) * 120}" style="margin:auto">` +
     edges
-      .map((t) => {
+      .map((t, i) => {
         const [x, y] = pos.get(t.sender_account),
           [u, v] = pos.get(t.receiver_account),
           a = (Math.atan2(v - y, u - x) * 180) / Math.PI,
           c = hl.has(t) ? "#4da3ff" : color(t.score);
-        return `<g data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}"><title>${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}</title><line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text x="${(x + u) / 2 + 8}" y="${(y + v) / 2}" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}<path d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
+        return `<g data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}"><title>${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}</title><line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}<path d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
       })
       .join("") +
     [...pos]
       .map(
         ([a, [x, y]]) =>
-          `<circle data-n="${esc(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" x="${x + 16}" y="${y + 4}" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
+          `<circle data-n="${esc(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" ${ring ? outside(x, y, 24) : `x="${x + 16}" y="${y + 4}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
       )
       .join("") +
     "</svg>";
