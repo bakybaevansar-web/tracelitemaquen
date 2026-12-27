@@ -196,7 +196,7 @@ async function accountPdf(a) {
   const edges = [...new Set([...chain, ...[...list].sort((x, y) => y.score - x.score)])].slice(0, 20);
   const pic = await graphImage(a, edges, chain);
   if (pic) {
-    const k = Math.min(1, width / pic.w, 360 / pic.h);
+    const k = Math.min(1, width / pic.w, 320 / pic.h);
     doc.heading("Граф связей", pic.h * k + 40);
     doc.c.drawImage(pic.img, PDF_M + (width - pic.w * k) / 2, doc.y, pic.w * k, pic.h * k);
     doc.y += pic.h * k + 6;

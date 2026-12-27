@@ -430,12 +430,6 @@ svg text {
 svg .dim {
   opacity: 0.12;
 }
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 .reasons {
   border-left: 4px solid;
   background: var(--panel);
@@ -598,4 +592,167 @@ tr[data-row] {
 #ht th {
   white-space: normal;
   position: static;
+}
+
+/* Движение: 0,15–0,45 с, одна кривая, без бесконечных эффектов, кроме потока денег по цепочке. */
+:root {
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+input,
+select,
+button,
+.btn,
+.card,
+tr[data-row] {
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s var(--ease);
+}
+button:active,
+.btn:active {
+  transform: scale(0.97);
+}
+.primary:hover {
+  background: #1976d2;
+  box-shadow: 0 6px 20px #1565c066;
+}
+.tag:hover {
+  background: #1565c033;
+}
+h1,
+h1 ~ .lead,
+h1 ~ .bar:not(.bar ~ .bar) {
+  animation: rise 0.45s var(--ease) backwards;
+}
+.stats {
+  animation: rise 0.45s 0.08s var(--ease) backwards;
+}
+#sc:not([hidden]) {
+  animation: slide 0.25s var(--ease);
+}
+/* Строки таблицы появляются волной после загрузки и смены фильтра. */
+.fresh tr[data-row]:nth-child(-n + 26) {
+  animation: rise 0.3s var(--ease) backwards;
+}
+.fresh tr[data-row]:nth-child(n + 4) {
+  animation-delay: 0.04s;
+}
+.fresh tr[data-row]:nth-child(n + 8) {
+  animation-delay: 0.08s;
+}
+.fresh tr[data-row]:nth-child(n + 12) {
+  animation-delay: 0.12s;
+}
+.fresh tr[data-row]:nth-child(n + 16) {
+  animation-delay: 0.16s;
+}
+.fresh tr[data-row]:nth-child(n + 20) {
+  animation-delay: 0.2s;
+}
+tr.mk td:first-child::after {
+  animation: stamp 0.3s var(--ease);
+}
+/* Окна плавно открываются и закрываются. */
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+  transition:
+    opacity 0.22s var(--ease),
+    transform 0.22s var(--ease),
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+dialog::backdrop {
+  background: #0009;
+  opacity: 0;
+  transition:
+    opacity 0.22s,
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+/* Граф: стрелки прорисовываются по очереди, по цепочке бежит поток от отправителя к получателю. */
+svg .edge {
+  stroke-dasharray: 1 1;
+  animation: edge 0.4s calc(0.15s + var(--i) * 0.09s) var(--ease) backwards;
+}
+svg .tip,
+svg g text {
+  animation: appear 0.25s calc(0.4s + var(--i) * 0.09s) backwards;
+}
+svg circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.35s var(--ease) backwards;
+}
+svg .flow {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 24;
+  animation:
+    appear 0.3s 0.9s backwards,
+    flow 1s linear infinite;
+}
+.rv:not(.in) svg * {
+  animation-play-state: paused;
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes edge {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -8,7 +8,7 @@
 <p class="lead">Инструмент поддержки аналитика. Оценка риска не является выводом о нарушении, решение принимает аналитик. Данные вымышленные.</p>
 <div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <span class="hint" id="fn">Открыт демонстрационный файл. Данные обрабатываются локально, в браузере.</span></div>
 <p id="err" role="alert"></p>
-<div id="sum" role="status"></div>
+<div id="sum"></div>
 <h2>Риски <button class="help" data-help aria-label="Методика оценки риска" title="Методика оценки риска">?</button></h2>
 <div class="bar"><select id="lv" aria-label="Что показать"><option value="">Все операции</option><option value="risk">По риску</option><option value="scheme">По схемам</option><option value="check">По проверке</option></select> <select id="sc" aria-label="Уточнить выбор" hidden></select> <select id="so" aria-label="Сортировка"><option value="score">По убыванию риска</option><option value="amount">По убыванию суммы</option></select> <input id="q" placeholder="Счёт, ID или город" aria-label="Поиск по операциям"></div>
 <p class="hint">Щелчок по операции открывает основания оценки, двойной щелчок: граф связей. Метка схемы открывает группу связанных счетов.</p>
@@ -41,6 +41,7 @@
 <script src="js/scoring.js"></script>
 <script src="js/network.js"></script>
 <script src="js/demo-data.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/graph.js"></script>
 <script src="js/assistant.js"></script>
 <script src="js/explain.js"></script>

@@ -101,7 +101,9 @@ function role(a) {
   }
   return [...r].join(", ") || "не определена";
 }
-function risks() {
+// e: событие; при наборе в поиске строки не анимируем, чтобы таблица не мигала.
+function risks(e) {
+  $("tb").classList.toggle("fresh", e?.type !== "input");
   const q = $("q").value.toLowerCase(),
     byAmount = $("so").value === "amount";
   const rows = tx
@@ -182,6 +184,7 @@ function chainView() {
     .join(
       "",
     )}</div><div class="ribbon">${link(f.sender_account)}<small>источник</small></span>${c.map((t, i) => `<span class="hop" style="--d:${i * 0.45}s"><b>${money(t.amount)}</b><i></i>${i ? `через ${Math.round((t.time - c[i - 1].time) / 6e4)} мин` : t.timestamp.slice(11, 16)}<br>${Math.round((t.amount / f.amount) * 100)}% от начальной суммы</span>${link(t.receiver_account)}<small>${i === c.length - 1 ? "получатель" : "посредник"}</small></span>`).join("")}</div>`;
+  countUp($("cg"));
   table($("ct"), c);
 }
 function load(text) {
@@ -201,6 +204,7 @@ function load(text) {
     `<span class="card ${main}" data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="--c:${color(s)}">${name}<b class="num">${amount(l)}</b></span>`;
   $("sum").innerHTML =
     `<div class="cards stats">${riskStat("высокий", "Высокий риск: приоритетная проверка", 70, "main")}${riskStat("средний", "Средний риск", 40, "")}${riskStat("низкий", "Низкий риск", 0, "")}${stat("Операций", tx.length)}${stat("Счетов", acc.size)}${stat("Общая сумма", money(tx.reduce((s, t) => s + t.amount, 0)))}</div>`;
+  countUp($("sum"));
   $("ac").innerHTML = [...acc]
     .map(([a, s]) => `<option value="${esc(a)}">${esc(a)}, риск ${s}</option>`)
     .join("");

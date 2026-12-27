@@ -108,6 +108,7 @@ js/cities.js           города, страны, расстояния
 js/csv.js              чтение CSV и выгрузка results.csv
 js/scoring.js          признаки риска и скор операций
 js/network.js          скор счетов и цепочки посредников
+js/motion.js           анимация чисел
 js/graph.js            отрисовка графа
 js/assistant.js        справка по операции
 js/explain.js          разбор скора и справка о признаках

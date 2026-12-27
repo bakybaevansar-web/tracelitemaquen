@@ -57,6 +57,9 @@ function draw(el, edges, sel) {
       anchor = dx > 20 ? "start" : dx < -20 ? "end" : "middle";
     return `x="${x + (dx / d) * gap}" y="${y + (dy / d) * gap + 4}" text-anchor="${anchor}"`;
   };
+  // Очередь появления: сначала цепочка по времени, затем остальные связи.
+  const inOrder = [...edges].sort((x, y) => hl.has(y) - hl.has(x) || (hl.has(x) ? x.time - y.time : 0));
+  const turn = new Map(inOrder.map((t, i) => [t, Math.min(i, 14)]));
   el.innerHTML =
     `<svg width="${W + 60}" height="${ring ? 300 : 80 + (rows.length - 1) * 120}" style="margin:auto">` +
     edges
@@ -65,7 +68,7 @@ function draw(el, edges, sel) {
           [u, v] = pos.get(t.receiver_account),
           a = (Math.atan2(v - y, u - x) * 180) / Math.PI,
           c = hl.has(t) ? "#4da3ff" : color(t.score);
-        return `<g data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}"><title>${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}</title><line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}<path d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
+        return `<g style="--i:${turn.get(t)}" data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}"><title>${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}</title><line class="edge" pathLength="1" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}${hl.has(t) ? `<line class="flow" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="none"/>` : ""}<path class="tip" d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
       })
       .join("") +
     [...pos]
