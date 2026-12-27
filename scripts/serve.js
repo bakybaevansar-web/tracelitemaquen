@@ -4,11 +4,18 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
+try {
+  process.loadEnvFile(path.join(root, ".env")); // ключ для ИИ-справки, если он нужен (Node.js 20.12 и новее)
+} catch {
+  // файла .env нет: приложение работает без ИИ-модуля
+}
+const assistant = require("../api/assistant");
 const port = Number(process.env.PORT) || 8000;
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".csv": "text/csv" };
 
 http
   .createServer((req, res) => {
+    if (req.url.split("?")[0] === "/api/assistant") return assistant(req, res);
     let name;
     try {
       name = decodeURIComponent(req.url.split("?")[0]);
