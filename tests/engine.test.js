@@ -14,6 +14,12 @@ const {
   groups,
   runModel,
   resultsCsv,
+  decodeFile,
+  markHeld,
+  heldAccounts,
+  byPriority,
+  momentScore,
+  runAttacks,
 } = require("../scripts/engine");
 const engine = { parse, score };
 const scenarios = require("./scenarios");
@@ -145,6 +151,77 @@ test("знакомый получатель: регулярная помощь �
   assert.ok(run(900000)[6] >= 70, "сумма втрое больше привычной");
 });
 
+test("разогрев: постепенный рост сумм не делает крупный перевод обычным", () => {
+  const day = (d) => `2026-11-${String(d).padStart(2, "0")} 12:00:00`;
+  const rows = [2, 3, 4, 5].map((d) => `H${d},${day(d)},S,SHOP,${9000 + d * 300},web,Алматы,900`);
+  for (let i = 0; i < 20; i++)
+    rows.push(`R${i},${day(7 + i)},S,FRIEND,${95000 * 2 ** (i >> 1)},web,Алматы,900`);
+  const t = score(parse([head, ...rows].join("\n")));
+  for (const x of t) if (x.amount >= 380000) assert.ok(x.score >= 70, `${x.amount}: ${x.score}`);
+});
+
+test("известному получателю от 1 000 000 ₸ остаётся средний риск", () => {
+  const rows = ["01", "03", "05", "07"].map(
+    (d, i) => `H${i},2026-11-${d} 12:00:00,S,SHOP${i},9000,web,Алматы,900`,
+  );
+  for (const d of ["09", "16", "24"]) rows.push(`R${d},2026-11-${d} 12:00:00,S,BANK,1200000,web,Алматы,900`);
+  const last = score(parse([head, ...rows].join("\n"))).at(-1);
+  assert.equal(last.score, 40);
+  assert.ok(last.hits.known_large);
+});
+
+test("проверка на обход: что ловится, а что честно пропускается", () => {
+  const r = Object.fromEntries(runAttacks(demo).map((x) => [x.name, x.result]));
+  assert.deepEqual(r, {
+    "Разогрев счёта": "high",
+    "Дробление крупной суммы": "high",
+    "Цепочка с паузами": "medium",
+    "Цепочка с большой комиссией": "high",
+    "Медленный круг": "high",
+    "Длинный круг": "high",
+    "Сбор малой группой": "medium",
+    "Веер чуть ниже порога": "high",
+    "Мелкие переводы со счёта без истории": "missed",
+    "Потеря 40% на каждом шаге": "missed",
+  });
+  assert.equal(
+    resultsCsv(demo),
+    fs.readFileSync(path.join(root, "results.csv"), "utf8"),
+    "оценки файла не изменились",
+  );
+});
+
+test("остаток средств: цепочка заканчивается на последнем счёте", () => {
+  const tx = markHeld(score(parse(csv))),
+    held = heldAccounts(tx);
+  assert.equal(held.find((a) => a.account === "ACC0904").held, 840499);
+  assert.equal(held.find((a) => a.account === "ACC0902").held, 912000 - 875520);
+  for (const t of tx) assert.ok(t.held >= 0 && t.held <= t.amount && (t.score >= 70 || !t.held));
+  // Первой в очереди стоит операция, средства которой ещё не ушли.
+  assert.equal([...tx].sort(byPriority)[0].transaction_id, "T000670");
+});
+
+test("оценка в момент платежа не использует будущие операции", () => {
+  const high = demo.filter((t) => t.score >= 70),
+    late = high.filter((t) => momentScore(demo, t).score < 70).map((t) => t.transaction_id);
+  assert.deepEqual(late, ["T000257", "T000258", "T000259", "T000260"]);
+  assert.ok(!momentScore(demo, byId.get("T000127")).hits.transit_in);
+});
+
+test("30 000 операций с крупным магазином считаются быстро", () => {
+  const rows = [];
+  for (let i = 0; i < 30000; i++) {
+    const s = (i * 80) % (28 * 86400),
+      d = new Date(Date.UTC(2026, 10, 1) + s * 1000).toISOString().slice(0, 19).replace("T", " ");
+    rows.push(
+      `T${i},${d},U${(i * 7919) % 3000},${i % 2 ? "SHOP" : "V" + ((i * 7) % 3000)},${1000 + ((i * 137) % 90000)},web,Алматы,500`,
+    );
+  }
+  const begin = Date.now();
+  score(parse(head + "\n" + rows.join("\n")));
+  assert.ok(Date.now() - begin < 5000, `${Date.now() - begin} мс`);
+});
+
 test("новые данные: 40 случайных файлов с известными ответами", () => {
   const b = benchmark(40, 101);
   assert.ok(b.recall >= 0.97, `полнота ${b.recall}`);
@@ -165,6 +242,53 @@ test("CSV: точка с запятой, кавычки и формат даты
   assert.equal(parse(csv.replace(/,/g, ";")).length, 1000);
   assert.equal(one('T1,2026-11-01 08:00:00,A,B,"1,500",web,Алматы,10').amount, 1500);
   assert.equal(one("T1,2026-11-01T03:00:00+05:00,A,B,1500,web,Алматы,10").timestamp, "2026-11-01 03:00:00");
+});
+
+test("CSV: кодировки Excel, даты и суммы", () => {
+  const bytes = (table) =>
+    Uint8Array.from([...csv].map((c) => (c.charCodeAt(0) < 128 ? c.charCodeAt(0) : (table[c] ?? 63))));
+  const win = {},
+    dos = {};
+  for (let i = 0; i < 64; i++) {
+    const c = String.fromCharCode(0x410 + i);
+    win[c] = 0xc0 + i;
+    dos[c] = i < 48 ? 0x80 + i : 0xe0 + i - 48;
+  }
+  for (const [table, name] of [
+    [win, "Windows-1251"],
+    [dos, "CP866"],
+  ]) {
+    const { text, encoding } = decodeFile(bytes(table).buffer);
+    assert.equal(encoding, name);
+    assert.equal(resultsCsv(score(parse(text))), resultsCsv(demo), name);
+  }
+  assert.equal(decodeFile(new TextEncoder().encode(csv).buffer).text, csv);
+  const row = (time, amount) => one(`T1,"${time}",A,B,"${amount}",web,Алматы,10`);
+  assert.equal(row("14.11.2026 03:12", "1 500,50 ₸").timestamp, "2026-11-14 03:12:00");
+  assert.equal(row("14.11.2026 03:12", "1 500,50 ₸").amount, 1500.5);
+  assert.equal(row("2026-11-14 03:12", "1.500.000").amount, 1500000);
+  for (const bad of ["2026-02-31 10:00:00", "2026-11-14", "1", "2026-11-14 25:00:00", "31.04.2026 10:00"])
+    assert.throws(() => row(bad, "100"), /непонятная дата/, bad);
+  for (const bad of ["1e6", "0x1F", "-5", "0", "Infinity", ""])
+    assert.throws(() => row("2026-11-14 03:12", bad));
+  assert.throws(() => row("2026-11-14 03:12", "9".repeat(20)), /слишком большая сумма/);
+  assert.equal(parse(head + '\nT1,2026-11-14 03:12:00,A,B,100,"we\nb",Алматы,10')[0].channel, "we\nb");
+  assert.throws(() => parse(head + '\nT1,"2026-11-14 03:12:00,A,B,100,web,Алматы,10'), /не закрыта кавычка/);
+  assert.equal(
+    one("T1,2026-11-14 03:12:00,A,A,100,web,Алматы,10") &&
+      parse(head + "\nT1,2026-11-14 03:12:00,A,A,100,web,Алматы,10").notes.length,
+    1,
+  );
+});
+
+test("results.csv: номер операции не ломает колонки и не становится формулой", () => {
+  const tx = score(
+    parse(
+      head +
+        '\n"=1+1",2026-11-14 03:12:00,A,B,100,web,Алматы,10\n"a,b",2026-11-14 03:12:00,A,B,100,web,Алматы,10',
+    ),
+  );
+  assert.equal(resultsCsv(tx), 'transaction_id,risk_score\n\'=1+1,10\n"a,b",10\n');
 });
 
 test("CSV с ошибкой даёт понятное сообщение", () => {

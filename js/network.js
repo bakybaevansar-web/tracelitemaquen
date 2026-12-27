@@ -2,7 +2,8 @@
 function accounts(tx) {
   const m = new Map();
   for (const t of tx)
-    for (const a of [t.sender_account, t.receiver_account]) (m.get(a) || m.set(a, []).get(a)).push(t);
+    for (const a of new Set([t.sender_account, t.receiver_account]))
+      (m.get(a) || m.set(a, []).get(a)).push(t);
   return new Map(
     [...m]
       .map(([a, g]) => {
@@ -15,8 +16,8 @@ function accounts(tx) {
       .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])),
   );
 }
-// Эти признаки описывают получателя, остальные описывают отправителя; круг касается обоих.
-const ABOUT_RECEIVER = new Set(["fan_in", "many_in", "transit_in", "split_in"]);
+// Эти признаки описывают получателя, остальные описывают отправителя; круг и цепочка касаются обоих.
+const ABOUT_RECEIVER = new Set(["fan_in", "fan_in_few", "many_in", "transit_in", "split_in"]);
 // До трёх главных причин риска счёта с примером операции.
 // own: признак описывает сам счёт, иначе это поведение второй стороны перевода.
 function accountReasons(tx, a) {
@@ -25,7 +26,7 @@ function accountReasons(tx, a) {
     const sent = t.sender_account === a;
     if (!sent && t.receiver_account !== a) continue;
     for (const key of Object.keys(t.hits)) {
-      const own = key === "cycle" || sent !== ABOUT_RECEIVER.has(key);
+      const own = key === "cycle" || key === "slow_chain" || sent !== ABOUT_RECEIVER.has(key);
       const r = found.get(key);
       if (!r || (own && !r.own)) found.set(key, { key, own, list: [t] });
       else if (own === r.own) r.list.push(t);
@@ -58,34 +59,12 @@ function accountReasons(tx, a) {
       };
     });
 }
-function chains(tx) {
-  const s = tx.filter((t) => t.amount >= 5e4).sort((a, b) => a.time - b.time),
-    by = group(s, "sender_account"),
-    next = new Map(),
-    prev = new Set();
-  for (const a of s) {
-    const c = (by.get(a.receiver_account) || []).find(
-      (c) =>
-        c.time > a.time && c.time <= a.time + H && c.amount >= 0.8 * a.amount && c.amount <= 1.05 * a.amount,
-    );
-    if (c) {
-      next.set(a, c);
-      prev.add(c);
-    }
-  }
-  const res = [];
-  for (const a of next.keys())
-    if (!prev.has(a)) {
-      const p = [a];
-      while (next.has(p[p.length - 1])) p.push(next.get(p[p.length - 1]));
-      if (p.length >= 3) res.push(p);
-    }
-  return res;
-}
+// Цепочки посредников: от трёх переводов подряд, паузы между ними не больше суток.
+const chains = (tx) => moneyPaths(tx, DAY);
 // Группы счетов, связанных переводами с высоким риском (компоненты связности графа).
 // Обычные переводы не берём: через них связаны почти все счета, и группа теряет смысл.
 function groups(tx) {
-  const edges = tx.filter((t) => t.score >= 70),
+  const edges = tx.filter((t) => t.score >= 70 || t.hits.slow_chain),
     parent = new Map();
   const find = (a) => {
     if (!parent.has(a)) parent.set(a, a);
@@ -115,10 +94,11 @@ function schemeName(list, center) {
   const source = list.find((t) => !received.has(t.sender_account))?.sender_account || center;
   const found = [
     has("cycle") && ["Круговое движение средств", `через ${center}`],
-    has("fan_in") && ["Сбор средств", `на ${center}`],
+    (has("fan_in") || has("fan_in_few")) && ["Сбор средств", `на ${center}`],
     has("fan_out") && ["Веерная рассылка", `с ${center}`],
     has("split_out") && ["Транзит по частям", `через ${center}`],
-    !has("cycle") && has("transit_out") && ["Цепочка посредников", `от ${source}`],
+    !has("cycle") && (has("transit_out") || has("slow_chain")) && ["Цепочка посредников", `от ${source}`],
+    !has("fan_out") && has("structured") && ["Дробление суммы", `со счёта ${center}`],
   ].filter(Boolean);
   if (!found.length)
     return { kind: "Связанные переводы", scheme: `Связанные переводы, главный счёт ${center}` };

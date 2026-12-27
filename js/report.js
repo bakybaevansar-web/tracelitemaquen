@@ -3,12 +3,6 @@ const accountTx = (a) =>
   tx.filter((t) => t.sender_account === a || t.receiver_account === a).sort((x, y) => x.time - y.time);
 
 function accountCsv(a) {
-  // Кавычки по правилам CSV; апостроф не даёт Excel выполнить значение как формулу.
-  const cell = (v) => {
-    let s = String(v);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
-    return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const rows = [
     ["Счёт", a],
     ["Оценка риска", acc.get(a), level(acc.get(a))],
@@ -53,7 +47,7 @@ function accountCsv(a) {
     }),
   ];
   // BOM и точка с запятой нужны, чтобы русский Excel открыл файл без настройки.
-  return "\uFEFF" + rows.map((r) => r.map(cell).join(";")).join("\r\n") + "\r\n";
+  return "\uFEFF" + rows.map((r) => r.map((v) => csvCell(v, ";")).join(";")).join("\r\n") + "\r\n";
 }
 
 // Граф счёта для PDF: берём тот же рисунок, что на странице, и перекрашиваем под белый лист.
