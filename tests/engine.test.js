@@ -83,7 +83,9 @@ test("группы связанных счетов", () => {
     [8, 7, 6, 5, 5, 5, 3],
   );
   assert.equal(big[0].scheme, "Сбор средств на ACC0950");
-  assert.equal(big[6].scheme, "Деньги идут по кругу");
+  assert.equal(big[6].scheme, "Круг через ACC0071");
+  assert.equal(big.filter((g) => g.kind === "Цепочка").length, 3);
+  assert.ok(big.some((g) => g.scheme === "Цепочка от ACC0010"));
   assert.deepEqual(groups([]), []);
 });
 

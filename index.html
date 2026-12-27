@@ -9,13 +9,9 @@
 <p><label>Свой CSV (обрабатывается в браузере): <input type="file" id="file" accept=".csv"></label> <button id="dl" title="Скор каждой операции из файла, для жюри" hidden>Скачать оценки всех операций (results.csv)</button></p>
 <p id="sum" role="status"></p>
 <h2>Риски <button class="help" data-help aria-label="Как считается риск" title="Как считается риск">?</button></h2>
-<p><select id="lv" aria-label="Уровень"><option value="высокий">Высокий риск</option><option value="средний">Средний</option><option value="низкий">Низкий</option><option value="" selected>Все операции</option><option value="m">Отмеченные для проверки</option></select> <select id="so" aria-label="Сортировка"><option value="score">По риску</option><option value="amount">По сумме</option></select> <input id="q" placeholder="Счёт, ID или город"></p>
-<p class="hint">Один щелчок по операции показывает причины, двойной открывает граф связей и посредников.</p>
+<p><select id="lv" aria-label="Уровень"><option value="высокий">Высокий риск</option><option value="средний">Средний</option><option value="низкий">Низкий</option><option value="" selected>Все операции</option><option value="m">Отмеченные для проверки</option></select> <select id="so" aria-label="Сортировка"><option value="score">По риску</option><option value="amount">По сумме</option></select> <select id="sc" aria-label="Схема"></select> <input id="q" placeholder="Счёт, ID или город"></p>
+<p class="hint">Один щелчок по операции показывает причины, двойной открывает граф связей и посредников. Метка схемы показывает всю группу связанных счетов.</p>
 <div class="s"><table id="tb"></table></div>
-<h2>Группы связанных счетов</h2>
-<p class="hint">Счета, между которыми были переводы с высоким риском. Нажмите на группу, чтобы увидеть её граф.</p>
-<div class="cards" id="gc"></div>
-<p class="hint" id="gt" role="status"></p>
 <h2 id="gr">Граф связей</h2>
 <p><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <span id="gm" role="status"></span></p>
 <p><select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-report>Скачать отчёт по счёту</button></p>

@@ -9,18 +9,18 @@ let tx,
 const marked = new Set();
 function table(el, rows) {
   el.innerHTML =
-    "<tr><th>ID<th>Откуда → куда<th>Сумма, ₸<th>Риск</tr>" +
+    "<tr><th>ID<th>Откуда → куда<th>Сумма, ₸<th>Схема<th>Риск</tr>" +
     rows
       .map((t) => {
         const id = esc(t.transaction_id),
           on = marked.has(t.transaction_id);
-        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td>${schemeTag(t)}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="5" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
       })
       .join("");
 }
 function toggle(e) {
   const r = e.target.closest?.("tr[data-row]");
-  if (!r) return;
+  if (!r || e.target.closest("[data-scheme]")) return;
   const d = r.nextElementSibling;
   d.hidden = !d.hidden;
   r.cells[0].textContent = (d.hidden ? "▸" : "▾") + r.cells[0].textContent.slice(1);
@@ -49,6 +49,7 @@ function openInGraph(t) {
 // Пояснение относится к одной операции, поэтому при другом выборе его убираем.
 for (const id of ["ac", "ch", "file"]) $(id).addEventListener("change", () => ($("gm").textContent = ""));
 document.addEventListener("dblclick", (e) => {
+  if (e.target.closest?.("[data-scheme]")) return;
   const id = e.target.closest?.("tr[data-row]")?.dataset.row;
   const t = id && tx.find((x) => x.transaction_id === id);
   if (!t) return;
@@ -102,13 +103,15 @@ function role(a) {
 }
 function risks() {
   const q = $("q").value.toLowerCase(),
-    l = $("lv").value;
+    l = $("lv").value,
+    g = $("sc").value && schemes[$("sc").value];
   table(
     $("tb"),
     tx
       .filter(
         (t) =>
           (!l || (l === "m" ? marked.has(t.transaction_id) : level(t.score) === l)) &&
+          (!g || schemeOf.get(t) === g) &&
           [t.transaction_id, t.sender_account, t.receiver_account, t.city]
             .join(" ")
             .toLowerCase()
@@ -204,11 +207,11 @@ function load(text) {
         `<option value="${i}">${esc([c[0].sender_account, ...c.map((t) => t.receiver_account)].join(" → "))}</option>`,
     )
     .join("");
+  findSchemes();
   risks();
-  groupsView();
   graphView();
 }
-$("lv").onchange = $("so").onchange = $("q").oninput = risks;
+$("lv").onchange = $("so").onchange = $("sc").onchange = $("q").oninput = risks;
 $("ac").onchange = $("st").onchange = graphView;
 $("ch").onchange = () => {
   chainView();
@@ -297,6 +300,7 @@ const pick = (e) => {
   const c = e.target.closest?.("[data-l]");
   if (!c) return;
   $("lv").value = c.dataset.l;
+  $("sc").value = "";
   $("q").value = "";
   risks();
   $("tb").scrollIntoView({ behavior: "smooth", block: "center" });

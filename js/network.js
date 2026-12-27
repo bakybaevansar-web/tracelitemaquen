@@ -100,18 +100,22 @@ function groups(tx) {
       for (const t of list)
         for (const a of [t.sender_account, t.receiver_account]) degree.set(a, (degree.get(a) || 0) + 1);
       const center = [...degree].reduce((x, y) => (y[1] > x[1] ? y : x))[0];
-      return { edges: list, accounts: [...degree.keys()], center, scheme: schemeName(list, center) };
+      return { edges: list, accounts: [...degree.keys()], center, ...schemeName(list, center) };
     })
     .sort((x, y) => y.accounts.length - x.accounts.length);
 }
+// kind: короткое имя для метки, scheme: полное имя с главным счётом.
 function schemeName(list, center) {
   const has = (k) => list.some((t) => t.hits[k]);
-  const names = [
-    has("cycle") && "Деньги идут по кругу",
-    has("fan_in") && `Сбор средств на ${center}`,
-    has("fan_out") && `Веерная рассылка с ${center}`,
-    has("split_out") && `Транзит по частям через ${center}`,
-    !has("cycle") && has("transit_out") && "Цепочка посредников",
+  const received = new Set(list.map((t) => t.receiver_account));
+  const source = list.find((t) => !received.has(t.sender_account))?.sender_account || center;
+  const found = [
+    has("cycle") && ["Круг", `через ${center}`],
+    has("fan_in") && ["Сбор средств", `на ${center}`],
+    has("fan_out") && ["Веерная рассылка", `с ${center}`],
+    has("split_out") && ["Транзит по частям", `через ${center}`],
+    !has("cycle") && has("transit_out") && ["Цепочка", `от ${source}`],
   ].filter(Boolean);
-  return names.join(" + ") || "Связанные крупные переводы";
+  if (!found.length) return { kind: "Связаны", scheme: `Связанные переводы, главный счёт ${center}` };
+  return { kind: found.map((f) => f[0]).join(" + "), scheme: found.map((f) => f.join(" ")).join(" + ") };
 }
