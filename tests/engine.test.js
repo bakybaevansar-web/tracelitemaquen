@@ -16,6 +16,7 @@ const {
 } = require("../scripts/engine");
 const engine = { parse, score };
 const scenarios = require("./scenarios");
+const { benchmark } = require("../scripts/benchmark");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -120,6 +121,33 @@ test("смена города: время в пути, написание и с�
   assert.equal(pair("Астана", day + "10:00:00", "Алматы", day + "14:00:00"), "");
   assert.equal(pair("г. Алматы", day + "10:00:00", "almaty", day + "10:01:00"), "");
   assert.equal(pair("Алматы", day + "10:00:00", "Талгар", day + "10:20:00"), "");
+});
+
+test("знакомый получатель: регулярная помощь не поднимает тревогу, резкий рост суммы поднимает", () => {
+  const row = (id, day, to, amount) => `${id},2026-11-${day} 12:00:00,DAD,${to},${amount},web,Тараз,900`;
+  const base = ["02", "04", "06", "08"].map((d, i) => row("H" + i, d, "SHOP" + i, 9000 + i * 500));
+  const run = (last) =>
+    score(
+      parse(
+        [
+          head,
+          ...base,
+          row("A", "12", "SON", 300000),
+          row("B", "17", "SON", 300000),
+          row("C", "24", "SON", last),
+        ].join("\n"),
+      ),
+    ).map((t) => t.score);
+  const usual = run(300000);
+  assert.ok(usual[4] >= 70 && usual[5] >= 70, "первые два перевода проверяются");
+  assert.equal(usual[6], 0);
+  assert.ok(run(900000)[6] >= 70, "сумма втрое больше привычной");
+});
+
+test("новые данные: 40 случайных файлов с известными ответами", () => {
+  const b = benchmark(40, 101);
+  assert.ok(b.recall >= 0.97, `полнота ${b.recall}`);
+  assert.ok(b.precision >= 0.85, `точность ${b.precision}`);
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {

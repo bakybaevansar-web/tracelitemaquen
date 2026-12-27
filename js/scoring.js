@@ -18,37 +18,53 @@ function usualCountry(list, t) {
   const top = [...n].sort((a, b) => b[1] - a[1])[0];
   return top && top[1] >= 3 ? top[0] : "";
 }
-// Одна очень крупная сумма. Операции в пределах суток не учитываем, иначе серия крупных переводов
-// сама стала бы «обычной». «Обычное» = медиана остальных операций счёта (входящих и исходящих);
-// если их меньше трёх, берём медиану по всему файлу, чтобы счёт без истории не выпадал из проверки.
-function markHuge(tx, out, inc) {
+// Прошлые переводы той же паре счетов раньше чем за сутки до операции.
+const pairKey = (t) => t.sender_account + "\n" + t.receiver_account;
+const earlier = (pairs, t) => pairs.get(pairKey(t)).filter((x) => x.time < t.time - 24 * H);
+// Знакомый получатель: ему уже дважды в разные дни отправляли сопоставимую сумму (не меньше половины).
+function knownCount(pairs, t) {
+  const days = new Set(
+    earlier(pairs, t)
+      .filter((x) => x.amount >= t.amount / 2)
+      .map((x) => x.timestamp.slice(0, 10)),
+  );
+  return days.size >= 2 ? days.size : 0;
+}
+// Крупная сумма. «Обычное» = медиана остальных операций счёта (входящих и исходящих). Операции в пределах
+// суток не учитываем, иначе серия крупных переводов сама стала бы «обычной». Если операций меньше трёх,
+// берём медиану по всему файлу, чтобы счёт без истории не выпадал из проверки.
+function markLarge(tx, out, inc) {
   const all = median(tx.map((t) => t.amount));
   for (const t of tx) {
-    if (t.amount < HUGE_MIN) continue;
+    if (t.amount < SPIKE_MIN || t.known) continue;
     const a = t.sender_account,
       own = [...(out.get(a) || []), ...(inc.get(a) || [])]
         .filter((x) => Math.abs(x.time - t.time) > 24 * H)
         .map((x) => x.amount);
-    const known = own.length >= 3,
-      base = known ? median(own) : all;
-    if (t.amount < HUGE_RATIO * base) continue;
-    delete t.hits.spike; // более слабая версия той же причины
-    t.hits.huge = `Очень крупная сумма: в ${times(Math.floor(t.amount / base))} выше обычной ${known ? "для этого счёта" : "по файлу (история счёта недостаточна)"}`;
+    const enough = own.length >= 3,
+      base = enough ? median(own) : all,
+      ratio = t.amount / base;
+    if (t.amount >= HUGE_MIN && ratio >= HUGE_RATIO)
+      t.hits.huge = `Очень крупная сумма: в ${times(Math.floor(ratio))} выше обычной ${enough ? "для этого счёта" : "по файлу (история счёта недостаточна)"}`;
+    else if (enough && ratio >= SPIKE_RATIO)
+      t.hits.spike = `Сумма выше обычной: в ${times(Math.floor(ratio))} больше обычных операций счёта`;
   }
 }
 function score(tx) {
   const sorted = [...tx].sort((a, b) => a.time - b.time),
     out = group(sorted, "sender_account"),
     inc = group(sorted, "receiver_account");
-  tx.forEach((t) => (t.hits = {}));
+  const pairs = new Map();
+  for (const t of sorted) (pairs.get(pairKey(t)) || pairs.set(pairKey(t), []).get(pairKey(t))).push(t);
+  for (const t of tx) {
+    t.hits = {};
+    t.known = t.amount >= SPIKE_MIN ? knownCount(pairs, t) : 0;
+  }
   for (const g of out.values()) {
-    const m = median(g.map((t) => t.amount));
     for (const t of g) {
-      if (g.length >= 3 && t.amount >= 1e5 && t.amount >= 5 * m)
-        t.hits.spike = `Сумма выше обычной: в ${times(Math.round(t.amount / m))} больше обычных списаний счёта`;
       if (new Date(t.time).getUTCHours() < 6)
         t.hits.night = "Операция совершена в ночное время (00:00–05:59)";
-      if (t.age < 30 && t.amount >= 2e5)
+      if (t.age < 30 && t.amount >= 2e5 && !t.known)
         t.hits.new_large = `Крупная сумма с нового счёта: открыт ${t.age} дн. назад`;
       for (const l of [5e4, 1e5, 5e5, 1e6])
         if (t.amount >= 0.98 * l && t.amount < l)
@@ -64,7 +80,7 @@ function score(tx) {
         t.hits.country = `Нехарактерная страна: ${country}, обычная страна операций: ${home}`;
     }
   }
-  markHuge(tx, out, inc);
+  markLarge(tx, out, inc);
   for (const t of tx) {
     const s = (inc.get(t.sender_account) || []).filter(
       (x) =>
@@ -94,12 +110,14 @@ function score(tx) {
         const w = g.filter((x) => x.time <= t.time && x.time >= t.time - H),
           n = new Set(w.map((x) => x[other])).size;
         const total = w.reduce((s, x) => s + x.amount, 0);
-        if (n >= 5 && total >= FAN_MIN) for (const x of w) x.hits[key] = text(n);
+        // Постоянные стороны (зарплата, арендаторы): не меньше половины уже переводили друг другу раньше.
+        const regular = w.filter((x) => earlier(pairs, x).length).length >= w.length / 2;
+        if (n >= 5 && total >= FAN_MIN && !regular) for (const x of w) x.hits[key] = text(n);
       }
   for (const g of out.values())
     for (let i = 1; i < g.length; i++) {
       const gap = g[i].time - g[i - 1].time;
-      if (gap >= 14 * 24 * H && g[i].amount >= 2e5)
+      if (gap >= 14 * 24 * H && g[i].amount >= 2e5 && !g[i].known)
         g[i].hits.dormant =
           `Возобновление операций: крупный перевод после ${Math.floor(gap / (24 * H))} дн. без списаний`;
     }
