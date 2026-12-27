@@ -37,9 +37,11 @@ const answerHtml = (blocks) =>
     .map((b) =>
       b.ask
         ? askButtons(b.ask)
-        : Array.isArray(b)
-          ? `<ul>${b.map((x) => `<li>${linkText(x)}</li>`).join("")}</ul>`
-          : `<p>${linkText(b)}</p>`,
+        : b.report
+          ? `<p><button data-report="${esc(b.report)}">Скачать отчёт</button></p>`
+          : Array.isArray(b)
+            ? `<ul>${b.map((x) => `<li>${linkText(x)}</li>`).join("")}</ul>`
+            : `<p>${linkText(b)}</p>`,
     )
     .join("");
 function showTopic() {

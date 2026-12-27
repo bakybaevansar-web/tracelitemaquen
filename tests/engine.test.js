@@ -254,7 +254,7 @@ test("ассистент: вопросы и ожидаемые ответы", ()
     const op = findOp(about),
       topic = { account: op ? op.sender_account : about, op: op || null };
     const text = reply(question, topic)
-      .blocks.flatMap((b) => b.ask || b)
+      .blocks.flatMap((b) => b.ask || b.report || b)
       .join(" ")
       .replace(/\s/g, " ");
     assert.match(text, must, `${about || "файл"}: ${question}`);

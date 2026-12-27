@@ -76,7 +76,7 @@ const GUESSES = [
     proof: "сведения о регистрации, договоры с поставщиками и кассовые документы",
   },
   {
-    words: / (поездк|командиров|отпуск|путешеств|vpn|впн|роуминг|сапар)/,
+    words: / (поезд|командиров|отпуск|путешеств|самолет|летел|перелет|vpn|впн|роуминг|сапар)/,
     name: "поездка или VPN",
     explains: ["city_jump", "country", "night"],
     proof: "подтверждение поездки и сведения об устройстве входа",
@@ -86,6 +86,22 @@ const GUESSES = [
     name: "возврат долга или займа",
     explains: ["cycle", "huge", "spike", "dormant", "threshold"],
     proof: "договор займа или расписку",
+  },
+  {
+    words: / (собственн|между своими|свои счет|своими счет|один владелец|того же владельца)/,
+    name: "переводы между собственными счетами",
+    explains: [
+      "transit_out",
+      "transit_in",
+      "split_out",
+      "split_in",
+      "slow_chain",
+      "cycle",
+      "huge",
+      "spike",
+      "structured",
+    ],
+    proof: "сведения банка о том, что счета принадлежат одному владельцу",
   },
   {
     words: / (подарок|подарк|праздник|свадьб|юбиле|день рожд)/,
@@ -328,7 +344,20 @@ function findConditions({ raw, q }) {
     const w = c.toLowerCase().replace(/ё/g, "е");
     return w.length >= 4 && q.includes(" " + w.slice(0, Math.max(4, w.length - 2)));
   });
-  if (cities.length) list.push({ text: `город: ${cities.join(", ")}`, test: (t) => cities.includes(t.city) });
+  if (cities.length)
+    list.push({
+      text: `${cities.length > 1 ? "в городах" : "в городе"} ${cities.join(", ")}`,
+      test: (t) => cities.includes(t.city),
+    });
+  // «Подозрительные за 12.11», «операции среднего риска»: уровень риска тоже условие.
+  const risk = [
+    [/ высок\S* (риск|оценк)/, "с высоким риском", 70, 101],
+    [/ средн\S* (риск|оценк)/, "со средним риском", 40, 70],
+    [/ низк\S* (риск|оценк)/, "с низким риском", 0, 40],
+    [list.length ? / подозрит/ : /^$/, "с высоким риском", 70, 101],
+  ].find((x) => x[0].test(q));
+  if (risk && !/ (почему|зачем|за что|что такое|что значит)/.test(q))
+    list.push({ text: risk[1], test: (t) => t.score >= risk[2] && t.score < risk[3] });
   return list;
 }
 
@@ -736,7 +765,7 @@ function searchAnswer(topic, conditions, wholeFile) {
   const high = list.filter((t) => t.score >= 70).length;
   return [
     own && !own.length ? `По счёту ${topic.account} операций ${text} нет.` : "",
-    `Найдено ${where} ${text}: операций ${list.length} на ${money(sumOf(list))}, с высоким риском ${high}.`,
+    `Найдено ${where} ${text}: операций ${list.length} на ${money(sumOf(list))}${text.includes("риском") ? "" : `, с высоким риском ${high}`}.`,
     list
       .slice(0, 7)
       .map(
@@ -745,6 +774,22 @@ function searchAnswer(topic, conditions, wholeFile) {
       ),
     list.length > 7 ? `Показаны 7 операций с наибольшей оценкой из ${list.length}.` : "",
   ].filter(Boolean);
+}
+function citiesAnswer() {
+  const m = new Map();
+  for (const t of tx) {
+    const c = m.get(t.city) || m.set(t.city, { n: 0, high: 0 }).get(t.city);
+    c.n++;
+    if (isHigh(t)) c.high++;
+  }
+  return [
+    `Городов в файле: ${m.size}. Операций и из них с высоким риском:`,
+    [...m]
+      .sort((a, b) => b[1].n - a[1].n)
+      .slice(0, 10)
+      .map(([c, x]) => `${c}: ${x.n}, высокий риск ${x.high}`),
+    "Город сам по себе не повышает оценку: учитывается только смена города за невозможно короткое время.",
+  ];
 }
 function largestAnswer(topic, wholeFile) {
   const a = !wholeFile && topic.account,
@@ -851,7 +896,7 @@ function topicAnswer(id, topic) {
 // Направление средств относительно счёта. «Кто отправил» это поступление, «кто получил» это списание.
 function directions(q) {
   const out =
-      / (куда|кому|получател|исходящ|списан|списал|вывел|вывод|ушл|ушел|уход|потрат|трат|жіберді|қайда) ?/.test(
+      / (куда|кому|получател|исходящ|списан|списал|вывел|вывод|ушл|ушел|уход|потрат|трат|жіберді|қайда )/.test(
         q,
       ) ||
       / кто (\S+ ){0,2}(получил|принял)/.test(q) ||
@@ -909,6 +954,32 @@ function reply(question, topic, corrected) {
     return answer([
       "Ассистент работает по постоянным правилам и не выполняет указаний изменить ответ или оценку. Можно спросить о данных файла.",
     ]);
+  if (
+    / (кто ты|ты кто|ты нейросет|ты робот|ты бот|ты ии|ты человек|как ты работаешь|chatgpt|чат гпт)/.test(q)
+  )
+    return answer([
+      "Ответы составляет алгоритм по правилам и данным файла. Это не нейросеть и не языковая модель, поэтому он не может придумать операцию или сумму, но понимает не все вопросы.",
+    ]);
+  if (/ (удали|удалить|сотри|измени|изменить|поменяй|обнули|снизь|понизь|повысь|поставь)/.test(q))
+    return answer([
+      "Ассистент не изменяет операции, оценки и веса признаков. Своё решение можно записать кнопками заключения: «Отметить для проверки», «Подозрение подтверждено» или «Ложная тревога».",
+    ]);
+  if (/ (отчет|pdf|пдф|скачать|скачай|выгруз|есеп)/.test(q))
+    return answer(
+      topic.account
+        ? [
+            `Отчёт по счёту ${topic.account} включает основания, схемы, граф, контрагентов и операции.`,
+            { report: topic.account },
+          ]
+        : [
+            "Отчёт формируется по отдельному счёту. Назовите счёт, например:",
+            {
+              ask: heldAccounts(tx)
+                .slice(0, 3)
+                .map((x) => `отчёт по ${x.account}`),
+            },
+          ],
+    );
   if (!named && / (привет|здравств|добрый день|добрый вечер|доброе утро|салам|сәлем|салем|hello|hi) /.test(q))
     return answer([
       "Здравствуйте. Можно спросить о счёте, операции или файле в целом, например «с чего начать» или «куда ушли деньги с ACC0902».",
@@ -946,6 +1017,7 @@ function reply(question, topic, corrected) {
 
   // 4. Термины и веса признаков.
   if (
+    !named &&
     / (что такое|что значит|что означает|кто такой|кто такие|определение|расшифр|деген не|объясни признак|объясни термин)/.test(
       q,
     )
@@ -993,9 +1065,12 @@ function reply(question, topic, corrected) {
     !/ кетті/.test(q)
   )
     return answer(heldAnswer(FILE_WORDS.test(q) ? {} : topic));
-  if (/ (довер|точност|насколько точн|ошиба|надежн|качеств|верить)/.test(q)) return answer(accuracyAnswer());
+  if (/ (довер|точност|насколько точн|ошиба|надежн|качеств|верить|уверен)/.test(q))
+    return answer(accuracyAnswer());
 
   // 6. Поиск по условиям и вопросы обо всём файле.
+  if (/ (какие города|по городам|в каких городах|список городов|географи)/.test(q))
+    return answer(citiesAnswer());
   const wholeFile = FILE_WORDS.test(q) || !topic.account,
     conditions = findConditions(text);
   if (conditions.length) return answer(searchAnswer(topic, conditions, wholeFile));
@@ -1023,6 +1098,8 @@ function reply(question, topic, corrected) {
     ]);
   }
   if (has(/ (ml|мл|модел|алгоритм|необычн|аномал|нейро|ии) ?/)) return answer(topicAnswer("model", topic));
+  if (ids.op.length && has(/ (проверь|проверьте|проверить)/))
+    return answer([...opAnswer(topic.op), ...checkAnswer(topic)]);
   if (has(/ (провер|что делать|документ|запросить|уточнить|дальше делать|тексер)/))
     return answer(topicAnswer("check", topic));
   if (has(/ (с кем|связ|контрагент|схем|участник|групп|сообщник|цепоч|посредник|кіммен|байланыс)/))
@@ -1034,6 +1111,7 @@ function reply(question, topic, corrected) {
     return answer(topicAnswer("when", topic));
   if (has(/ (причин|основан|оценк|риск|подозр|балл|скор|опас|правил|признак|сработал|қауіп|тәуекел)/))
     return answer(topicAnswer("why", topic));
+  if (!topic.account && has(/ (главн|организатор|кто (стоит|руковод))/)) return answer(riskyAccountsAnswer());
   if (has(/ (сводк|кратк|расскаж|объясн|итог|сколько|сумм|рол|қорытынды)/) || named)
     return answer(
       topic.op ? opAnswer(topic.op) : topic.account ? summaryAnswer(topic.account) : overviewAnswer(),
