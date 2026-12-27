@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TRACE Lite</title>
-<meta name="claude:search" content="TRACE Lite is a prototype that flags suspicious bank transactions in fictional data. It shows risk scores with reasons, an account graph, mule chains and related schemes. An analyst records a conclusion with a comment for each operation, reads an AI draft about an account and downloads a PDF or CSV report.">
+<meta name="claude:search" content="TRACE Lite is a prototype that flags suspicious bank transactions in fictional data. It shows risk scores with reasons, an account graph, mule chains and related schemes. An analyst records a conclusion with a comment for each operation, asks an assistant about an account, compares the rules with an Isolation Forest model and downloads a PDF or CSV report.">
 <link rel="stylesheet" href="css/style.css">
 <h1>Операции, требующие проверки</h1>
 <p class="lead">Инструмент поддержки аналитика. Оценка риска не является выводом о нарушении, решение принимает аналитик. Данные вымышленные.</p>
@@ -15,7 +15,7 @@
 <div class="s"><table id="tb" class="ops"></table></div>
 <p id="none" class="hint" hidden>Таких операций нет.</p>
 <h2 id="gr">Граф связей</h2>
-<div class="bar"><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-help-account>ИИ-справка по счёту</button> <button data-report>Скачать отчёт по счёту</button></div>
+<div class="bar"><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-help-account>Спросить ассистента</button> <button data-report>Скачать отчёт по счёту</button></div>
 <p id="gm" role="status"></p>
 <div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Граф читается сверху вниз: отправители, выбранный счёт (крупный круг), получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы открыть его профиль с поступлениями и списаниями.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
 <details><summary>История переводов счёта</summary><div id="gi"></div></details>
@@ -30,7 +30,7 @@
 <div class="card"><b>Длительные схемы и малые суммы</b><br>Переводы, распределённые на несколько дней или выполненные малыми суммами, могут остаться невыявленными.</div>
 </div>
 </details>
-<dialog id="dg" style="max-width:min(680px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><h3 id="dh"></h3><p id="ds" class="hint" role="status"></p><div id="da" class="reasons" hidden></div><div id="dt"></div><p>Черновик для аналитика. Факты подлежат проверке, решение принимает аналитик.</p><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
+<dialog id="dg"><h3 id="dh"></h3><div id="da" role="log" aria-live="polite" aria-label="Ответы ассистента" tabindex="0"></div><div id="ds" class="topics" role="group" aria-label="Готовые вопросы"></div><form id="df" class="bar"><input id="dq" autocomplete="off" maxlength="200" placeholder="Например: куда переведены средства?" aria-label="Вопрос ассистенту"> <button class="primary">Спросить</button> <button type="button" onclick="this.closest('dialog').close()">Закрыть</button></form><p class="hint">Ответы составлены алгоритмом по данным файла, без языковой модели. Решение принимает аналитик.</p></dialog>
 <dialog id="gd" style="max-width:95vw;max-height:90vh;background:var(--bg);color:var(--fg)"><h3 id="gh"></h3><div class="s" id="gv" style="max-height:65vh"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
 <dialog id="nd" style="max-width:min(820px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="ni"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
 <dialog id="hd" style="max-width:min(760px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="hi"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
@@ -40,6 +40,7 @@
 <script src="js/csv.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/network.js"></script>
+<script src="js/model.js"></script>
 <script src="js/demo-data.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/graph.js"></script>

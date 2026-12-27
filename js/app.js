@@ -20,7 +20,7 @@ function table(el, rows) {
 // Подробности строим при раскрытии: так таблица на тысячи операций остаётся быстрой.
 function detail(t) {
   const id = esc(t.transaction_id);
-  return `${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёт отправителя открыт ${t.age} дн. назад${scoreBreakdown(t)}<div class="bar"><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button></div>${reviewForm(t.transaction_id)}`;
+  return `${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёт отправителя открыт ${t.age} дн. назад${scoreBreakdown(t)}${modelLine(t)}<div class="bar"><button data-id="${id}">Спросить ассистента</button> <button data-g="${id}">Граф связей</button></div>${reviewForm(t.transaction_id)}`;
 }
 function toggle(e) {
   const r = e.target.closest?.("tr[data-row]");
@@ -61,6 +61,9 @@ document.addEventListener("dblclick", (e) => {
   getSelection()?.removeAllRanges();
   openInGraph(t);
 });
+// ML-модель обучаем при первом обращении к ней и один раз для каждого файла.
+let forest;
+const model = () => (forest === undefined ? (forest = runModel(tx)) : forest);
 const money = (v) => Math.round(v).toLocaleString("ru-RU") + " ₸";
 const reasonText = (r) => (r.own ? "" : `Контрагент ${r.other}. `) + r.text;
 function reasonsBlock(a) {
@@ -81,7 +84,7 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-help-account="${esc(a)}">ИИ-справка по счёту</button> <button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-help-account="${esc(a)}">Спросить ассистента</button> <button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Поступления</button> <button data-f="out">Списания</button></p>
   <div class="s" style="max-height:320px"><table><tr><th>Время<th>Тип<th>Контрагент<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {
@@ -201,6 +204,7 @@ function load(text) {
   }
   $("err").textContent = "";
   loadReviews(text);
+  forest = undefined;
   acc = accounts(tx);
   ch = chains(tx);
   const amount = (l) => tx.filter((t) => level(t.score) === l).length;

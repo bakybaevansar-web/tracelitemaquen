@@ -12,6 +12,7 @@ const {
   accountReasons,
   chains,
   groups,
+  runModel,
   resultsCsv,
 } = require("../scripts/engine");
 const engine = { parse, score };
@@ -148,6 +149,16 @@ test("новые данные: 40 случайных файлов с извес�
   const b = benchmark(40, 101);
   assert.ok(b.recall >= 0.97, `полнота ${b.recall}`);
   assert.ok(b.precision >= 0.85, `точность ${b.precision}`);
+});
+
+test("ML-модель: повторяемый результат и согласие с правилами", () => {
+  const m = runModel(demo),
+    { high, same } = m.agreement();
+  assert.equal(high, 41);
+  assert.ok(same >= 34, `совпало ${same}`);
+  assert.deepEqual(runModel(demo).agreement(), { high, same });
+  assert.ok(m.percent(byId.get("T000128")) > 95 && m.percent(byId.get("T000001")) < 90);
+  assert.equal(runModel(demo.slice(0, 50)), null);
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {

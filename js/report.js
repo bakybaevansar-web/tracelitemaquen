@@ -161,6 +161,12 @@ async function accountPdf(a) {
     );
   });
 
+  if (model()) {
+    const t = topOp(a);
+    doc.need(40);
+    doc.text(`Второе мнение: ${modelAnswer(t)[0]}`, { color: MUTED });
+  }
+
   // Схемы
   doc.heading("Возможные схемы");
   if (!own.length) doc.text("Участие счёта в известных схемах не выявлено.");

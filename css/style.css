@@ -807,20 +807,107 @@ textarea {
   background: #4bb58a;
   transition: width 0.4s var(--ease);
 }
-#da p {
-  white-space: pre-wrap;
-  margin: 8px 0 0;
+
+/* Ассистент */
+#dg {
+  width: min(720px, 94vw);
+  max-height: 88vh;
+  background: var(--bg);
+  color: var(--fg);
+}
+#dg[open] {
+  display: flex;
+  flex-direction: column;
 }
 #da {
-  border-color: var(--blue);
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 12px;
 }
-#dt li {
-  margin: 6px 0;
+.msg {
+  max-width: 92%;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  animation: rise 0.3s var(--ease);
 }
-#dt .acc,
-#da .acc {
+.msg.me {
+  align-self: flex-end;
+  background: var(--action);
+  color: #fff;
+}
+.msg p,
+.msg ul {
+  margin: 8px 0;
+}
+.msg ul {
+  padding-left: 20px;
+}
+.msg li {
+  margin: 4px 0;
+}
+.msg .acc {
   min-height: 0;
   background: none;
+}
+.topics {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+#df {
+  margin: 0;
+}
+#dq {
+  flex: 1 1 200px;
+}
+#df .primary {
+  min-height: var(--control);
+}
+.ml {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.meter {
+  flex: 0 1 160px;
+  min-width: 100px;
+  height: 6px;
+  border-radius: var(--pill);
+  background: var(--line);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+@media (max-width: 640px) {
+  #dg {
+    padding: 16px;
+  }
+  .topics {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .topics .tag {
+    flex: none;
+    min-height: 40px;
+  }
+  #df > #dq {
+    flex: 1 1 100%;
+  }
+  #df > button {
+    flex: 1 1 40%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
