@@ -14,7 +14,7 @@ function table(el, rows) {
       .map((t) => {
         const id = esc(t.transaction_id),
           on = marked.has(t.transaction_id);
-        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.<br><b>Причины:</b> ${esc(t.why)}<br><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
       })
       .join("");
 }
@@ -56,11 +56,12 @@ document.addEventListener("dblclick", (e) => {
   openInGraph(t);
 });
 const money = (v) => Math.round(v).toLocaleString("ru-RU") + " ₸";
+const reasonText = (r) => (r.own ? "" : `У второй стороны, ${r.other}: `) + r.text;
 function reasonsBlock(a) {
   const reasons = accountReasons(tx, a);
   if (!reasons.length) return `<p>Признаки риска не сработали.</p>`;
   const item = (r) =>
-    `<li>${r.own ? "" : `У второй стороны, ${esc(r.other)}: `}${esc(r.text)}<br><small>${esc(r.example.transaction_id)}: счёт ${r.sent ? "отправил" : "получил"} ${money(r.example.amount)}${r.count > 1 ? `, всего таких операций: ${r.count}` : ""}</small></li>`;
+    `<li>${esc(reasonText(r))} ${RULES[r.key].own ? OWN_BADGE : ""}<br><small>${esc(r.example.transaction_id)}: счёт ${r.sent ? "отправил" : "получил"} ${money(r.example.amount)}${r.count > 1 ? `, всего таких операций: ${r.count}` : ""}</small></li>`;
   return `<div class="reasons" style="border-color:${color(acc.get(a))}"><b>${acc.get(a) >= 40 ? "Почему счёт стоит проверить" : "Слабые сигналы"}</b><ol>${reasons.map(item).join("")}</ol><small>Это подсказка, а не вывод о нарушении. Решение принимает аналитик.</small></div>`;
 }
 function info(a) {
@@ -74,7 +75,7 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-rep="pdf" data-a="${esc(a)}">Отчёт в PDF</button> <button data-rep="csv" data-a="${esc(a)}">Отчёт в CSV</button></p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Только получил</button> <button data-f="out">Только отправил</button></p>
   <div class="s" style="max-height:320px"><table><tr><th>Время<th>Что<th>Счёт<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {

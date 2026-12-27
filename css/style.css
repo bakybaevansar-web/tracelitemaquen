@@ -350,3 +350,89 @@ td.reason:last-child {
 tr[data-row] {
   touch-action: manipulation;
 }
+.own {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--blue);
+  border-radius: 3px;
+  color: var(--blue);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.why {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.why li {
+  margin: 4px 0;
+}
+.pts {
+  display: inline-block;
+  min-width: 2.6em;
+}
+#report {
+  display: none;
+}
+@media print {
+  .printing body > :not(#report) {
+    display: none !important;
+  }
+  :root.printing:root:root {
+    --bg: #fff;
+    --fg: #111;
+    --line: #bbb;
+    color-scheme: light;
+  }
+  .printing body {
+    max-width: none;
+    padding: 0;
+    font-size: 12px;
+  }
+  .printing #report {
+    display: block;
+  }
+  #report td,
+  #report th {
+    white-space: normal;
+    text-align: left;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  #report tr,
+  #report svg {
+    break-inside: avoid;
+  }
+  #report h2 {
+    margin-top: 16px;
+    padding-top: 8px;
+    break-after: avoid;
+  }
+  #report svg {
+    max-width: 100%;
+    max-height: 150mm;
+    height: auto;
+  }
+  #report svg,
+  #report svg * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+#ht {
+  max-height: none;
+}
+#ht td {
+  white-space: normal;
+}
+#ht td.reason {
+  min-width: 0;
+}
+@media print {
+  #report td.time {
+    white-space: nowrap;
+  }
+  #report svg {
+    overflow: visible;
+  }
+}

@@ -2,7 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const { root, parse, score, accounts, accountReasons, chains, resultsCsv } = require("../scripts/engine");
+const {
+  root,
+  W,
+  RULES,
+  parse,
+  score,
+  accounts,
+  accountReasons,
+  chains,
+  resultsCsv,
+} = require("../scripts/engine");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -59,6 +69,10 @@ test("причина относится к правильной стороне �
   assert.ok(mule.own && mule.sent);
   const receiver = accountReasons(demo, "ACC0143")[0];
   assert.ok(!receiver.own && receiver.other === "ACC0063");
+});
+
+test("у каждого признака есть вес и описание для справки", () => {
+  assert.deepEqual(Object.keys(RULES).sort(), Object.keys(W).sort());
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {
