@@ -73,7 +73,8 @@ function reasonsBlock(a) {
     `<li>${esc(reasonText(r))} ${RULES[r.key].own ? OWN_BADGE : ""}<br><small>${esc(r.example.transaction_id)}: ${r.sent ? "списание" : "поступление"} ${money(r.example.amount)}${r.count > 1 ? `, аналогичных операций: ${r.count}` : ""}</small></li>`;
   return `<div class="reasons" style="border-color:${color(acc.get(a))}"><b>${acc.get(a) >= 40 ? "Основания для проверки" : "Незначительные признаки"}</b><ol>${reasons.map(item).join("")}</ol><small>Оценка носит рекомендательный характер и не является выводом о нарушении. Решение принимает аналитик.</small></div>`;
 }
-function info(a) {
+// inDialog: профиль открыт в окне, поэтому нужен переход к графу этого счёта.
+function info(a, inDialog) {
   const list = tx
     .filter((t) => t.sender_account === a || t.receiver_account === a)
     .sort((x, y) => x.time - y.time);
@@ -84,7 +85,7 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-help-account="${esc(a)}">Спросить ассистента</button> <button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-help-account="${esc(a)}">Спросить ассистента</button> <button data-report="${esc(a)}">Скачать отчёт по счёту</button>${inDialog ? ` <button data-go="${esc(a)}">Граф счёта</button>` : ""}</p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Поступления</button> <button data-f="out">Списания</button></p>
   <div class="s" style="max-height:320px"><table><tr><th>Время<th>Тип<th>Контрагент<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {
@@ -304,11 +305,13 @@ $("gs").oninput = () => {
 };
 document.addEventListener("click", (e) => {
   const a = e.target.dataset?.n;
-  if (!a) return;
-  $("ni").innerHTML = info(a);
-  $("nd").showModal();
-  $("nd").scrollTop = 0; // причины всегда видны сразу
+  if (a && !e.target.ownerSVGElement) openProfile(a); // нажатия на графе разбирает graph-hover.js
 });
+function openProfile(a) {
+  $("ni").innerHTML = info(a, true);
+  if (!$("nd").open) $("nd").showModal();
+  $("nd").scrollTop = 0; // причины всегда видны сразу
+}
 document.addEventListener("click", (e) => {
   const f = e.target.dataset?.f;
   if (f) e.target.closest(".info").dataset.show = f;

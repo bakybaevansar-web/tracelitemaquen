@@ -723,6 +723,63 @@ svg .flow {
 .rv:not(.in) svg * {
   animation-play-state: paused;
 }
+/* Суммы при наведении: подписи появляются по очереди, по стрелкам бегут точки в сторону получателя. */
+svg {
+  overflow: visible; /* карточка с суммами может выйти на поля узкого графа */
+  touch-action: manipulation;
+  user-select: none;
+}
+svg .hit {
+  stroke: transparent;
+  stroke-width: 18;
+}
+svg .edge {
+  transition: stroke-width 0.2s var(--ease);
+}
+svg .on .edge {
+  stroke-width: 4;
+}
+svg.lit .cap {
+  opacity: 0;
+}
+.sums {
+  pointer-events: none;
+}
+svg .sums .flow {
+  animation: flow 0.9s linear infinite;
+}
+.sums rect {
+  fill: var(--panel);
+  stroke-width: 1.5;
+}
+svg .sum,
+svg .sum-card {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: label 0.28s calc(var(--k, 0) * 0.035s) var(--ease) backwards;
+}
+svg .sums text {
+  animation: none;
+}
+.sum text,
+.sums .big {
+  font-weight: 700;
+}
+.sum-card rect {
+  stroke: var(--fg);
+}
+.sums .big {
+  font-size: 15px;
+}
+.sums .soft {
+  opacity: 0.75;
+}
+@keyframes label {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+}
 @keyframes slide {
   from {
     opacity: 0;
@@ -769,6 +826,21 @@ svg .flow {
 }
 .review .hint {
   margin: 4px 0 0;
+}
+.review [data-status]::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--st);
+}
+.review [aria-pressed="true"]::before {
+  background: currentColor;
+}
+.review [data-status]:hover {
+  border-color: var(--st);
 }
 .review [aria-pressed="true"] {
   background: var(--st);

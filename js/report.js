@@ -312,6 +312,7 @@ async function accountPdf(a) {
                 : STATUSES[r.status].action
               : "Без заключения",
             bold: true,
+            color: { check: "#8a6500", confirmed: "#c62828", false: "#2e7d5b" }[r.status],
           },
           r.note || "—",
           new Date(r.at).toLocaleDateString("ru-RU"),

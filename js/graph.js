@@ -1,5 +1,6 @@
-// Отрисовка графа связей (SVG) и подсветка соседей при наведении.
+// Отрисовка графа связей (SVG). Суммы при наведении и переход к счёту: graph-hover.js.
 let hl = new Set();
+const shown = new WeakMap(); // что нарисовано в каждом svg: операции и координаты счетов
 function draw(el, edges, sel) {
   const root = sel || edges[0]?.sender_account,
     lv = new Map([[root, 0]]),
@@ -68,7 +69,7 @@ function draw(el, edges, sel) {
           [u, v] = pos.get(t.receiver_account),
           a = (Math.atan2(v - y, u - x) * 180) / Math.PI,
           c = hl.has(t) ? "#4da3ff" : color(t.score);
-        return `<g style="--i:${turn.get(t)}" data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}"><title>${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}</title><line class="edge" pathLength="1" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}${hl.has(t) ? `<line class="flow" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="none"/>` : ""}<path class="tip" d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
+        return `<g style="--i:${turn.get(t)}" data-e="${i}" data-s="${esc(t.sender_account)}" data-r="${esc(t.receiver_account)}" role="img" aria-label="${esc(t.transaction_id)}: ${money(t.amount)}, риск ${t.score}"><line class="hit" x1="${x}" y1="${y}" x2="${u}" y2="${v}"/><line class="edge" pathLength="1" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${hl.has(t) ? 5 : t.score >= 40 ? 3 : 1}"/>${edges.length <= 8 ? `<text class="cap" ${ring ? outside((x + u) / 2, (y + v) / 2, 14) : `x="${x + (u - x) * at(t, i) + 8}" y="${y + (v - y) * at(t, i)}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${money(t.amount)}, ${t.timestamp.slice(11, 16)}</text>` : ""}${hl.has(t) ? `<line class="flow" x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="none"/>` : ""}<path class="tip" d="M-22-6L-10 0L-22 6Z" fill="${c}" transform="translate(${u} ${v}) rotate(${a})"/></g>`;
       })
       .join("") +
     [...pos]
@@ -78,29 +79,11 @@ function draw(el, edges, sel) {
       )
       .join("") +
     "</svg>";
-  // Если граф шире экрана, сразу показываем главный счёт по центру.
+  shown.set(el.firstChild, { edges, pos });
+  // Если граф больше экрана, сразу показываем главный счёт по центру.
   const main = pos.get(sel);
-  if (main) requestAnimationFrame(() => (el.scrollLeft = main[0] - el.clientWidth / 2));
+  if (main)
+    requestAnimationFrame(() =>
+      el.scrollTo(main[0] - el.clientWidth / 2, Math.max(0, main[1] - el.clientHeight / 2)),
+    );
 }
-const focusNode = (n) => {
-  const svg = n.ownerSVGElement,
-    a = n.dataset.n,
-    near = new Set([a]);
-  svg.querySelectorAll("g[data-s]").forEach((g) => {
-    const on = g.dataset.s === a || g.dataset.r === a;
-    g.classList.toggle("dim", !on);
-    if (on) {
-      near.add(g.dataset.s);
-      near.add(g.dataset.r);
-    }
-  });
-  svg.querySelectorAll("[data-n]").forEach((x) => x.classList.toggle("dim", !near.has(x.dataset.n)));
-};
-document.addEventListener("mouseover", (e) => {
-  const n = e.target.closest?.("svg [data-n]");
-  if (n) focusNode(n);
-});
-document.addEventListener("mouseout", (e) => {
-  const n = e.target.closest?.("svg [data-n]");
-  if (n) n.ownerSVGElement.querySelectorAll(".dim").forEach((x) => x.classList.remove("dim"));
-});

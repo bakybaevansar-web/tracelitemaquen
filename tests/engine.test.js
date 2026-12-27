@@ -176,3 +176,11 @@ test("CSV с ошибкой даёт понятное сообщение", () =>
     /пустое поле sender_account_age_days/,
   );
 });
+
+test("скрипты страницы не объявляют одно имя дважды", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const files = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const code = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n;\n");
+  assert.ok(files.length > 10);
+  assert.doesNotThrow(() => new (require("vm").Script)(code));
+});
