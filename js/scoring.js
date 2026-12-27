@@ -1,0 +1,147 @@
+// Признаки риска и итоговый скор каждой операции.
+const group = (a, k) =>
+  a.reduce((m, t) => (m.get(t[k]) || m.set(t[k], []).get(t[k])).push(t) && m, new Map());
+const H = 36e5; // один час в миллисекундах
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
+};
+// Одна очень крупная сумма. «Обычное» = медиана остальных операций счёта (входящих и исходящих);
+// если их меньше трёх, берём медиану по всему файлу, чтобы счёт без истории не выпадал из проверки.
+function markHuge(tx, out, inc) {
+  const all = median(tx.map((t) => t.amount));
+  for (const t of tx) {
+    if (t.amount < HUGE_MIN) continue;
+    const a = t.sender_account,
+      own = [...(out.get(a) || []), ...(inc.get(a) || [])].filter((x) => x !== t).map((x) => x.amount);
+    const known = own.length >= 3,
+      base = known ? median(own) : all;
+    if (t.amount < HUGE_RATIO * base) continue;
+    delete t.hits.spike; // более слабая версия той же причины
+    t.hits.huge = `Очень крупная сумма: в ${Math.floor(t.amount / base)} раз выше обычной ${known ? "для этого счёта" : "по всему файлу (у счёта мало истории)"}, проверьте назначение платежа`;
+  }
+}
+function score(tx) {
+  const sorted = [...tx].sort((a, b) => a.time - b.time),
+    out = group(sorted, "sender_account"),
+    inc = group(sorted, "receiver_account");
+  tx.forEach((t) => (t.hits = {}));
+  for (const g of out.values()) {
+    const m = median(g.map((t) => t.amount));
+    for (const t of g) {
+      if (g.length >= 3 && t.amount >= 1e5 && t.amount >= 5 * m)
+        t.hits.spike = `Сумма выше обычной для отправителя (×${(t.amount / m).toFixed(0)})`;
+      if (new Date(t.time).getUTCHours() < 6) t.hits.night = "Операция ночью (00:00–05:59)";
+      if (t.age < 30 && t.amount >= 2e5) t.hits.new_large = `Крупная сумма со счёта возрастом ${t.age} дн.`;
+      for (const l of [5e4, 1e5, 5e5, 1e6])
+        if (t.amount >= 0.98 * l && t.amount < l)
+          t.hits.threshold = `Сумма чуть ниже порога ${l.toLocaleString("ru-RU")} ₸`;
+      const n = g.filter((x) => x.time <= t.time && x.time >= t.time - H / 6).length;
+      if (n >= 4) t.hits.burst = `Серия: ${n} переводов за 10 минут`;
+      const p = g.filter((x) => x.time < t.time && x.time >= t.time - 2 * H && x.city !== t.city).pop();
+      if (p)
+        t.hits.city_jump = `Смена города: ${p.city} → ${t.city} за ${Math.round((t.time - p.time) / 6e4)} мин`;
+    }
+  }
+  markHuge(tx, out, inc);
+  for (const t of tx) {
+    const s = (inc.get(t.sender_account) || []).filter(
+      (x) =>
+        x.time < t.time &&
+        x.time >= t.time - H &&
+        x.amount >= 5e4 &&
+        t.amount >= 0.8 * x.amount &&
+        t.amount <= 1.05 * x.amount,
+    );
+    if (s.length) {
+      t.hits.transit_out = "Полученные деньги почти полностью ушли дальше в течение часа";
+      s.reduce((a, b) => (b.time > a.time ? b : a)).hits.transit_in =
+        "Получатель в течение часа перевёл почти всю сумму дальше";
+    }
+  }
+  for (const g of inc.values())
+    for (const t of g) {
+      const n = g.filter((x) => x.time <= t.time && x.time >= t.time - 24 * H).length;
+      if (n >= 6) t.hits.many_in = `На счёт получателя за сутки поступило слишком много операций: ${n}`;
+    }
+  for (const [key, map, other, text] of [
+    [
+      "fan_in",
+      inc,
+      "sender_account",
+      (n) => `Сбор средств: за час переводы на один счёт от ${n} отправителей`,
+    ],
+    [
+      "fan_out",
+      out,
+      "receiver_account",
+      (n) => `Веерная рассылка: за час переводы с одного счёта ${n} получателям`,
+    ],
+  ])
+    for (const g of map.values())
+      for (const t of g) {
+        const w = g.filter((x) => x.time <= t.time && x.time >= t.time - H),
+          n = new Set(w.map((x) => x[other])).size;
+        if (n >= 5) for (const x of w) x.hits[key] = text(n);
+      }
+  for (const g of out.values())
+    for (let i = 1; i < g.length; i++) {
+      const gap = g[i].time - g[i - 1].time;
+      if (gap >= 14 * 24 * H && g[i].amount >= 2e5)
+        g[i].hits.dormant = `Крупный перевод после ${Math.floor(gap / (24 * H))} дн. без исходящих операций`;
+    }
+  const big = sorted.filter((t) => t.amount >= 5e4),
+    bs = group(big, "sender_account");
+  const walk = (path, seen) => {
+    const first = path[0],
+      last = path[path.length - 1];
+    for (const t of bs.get(last.receiver_account) || []) {
+      if (!(
+        t.time > last.time &&
+        t.time <= first.time + 6 * H &&
+        t.amount >= 0.8 * last.amount &&
+        t.amount <= 1.05 * last.amount
+      ))
+        continue;
+      if (t.receiver_account === first.sender_account && path.length >= 2)
+        for (const x of [...path, t])
+          x.hits.cycle = `Деньги вернулись к первому отправителю по кругу (${path.length + 1} перевода)`;
+      else if (path.length < 3 && !seen.has(t.receiver_account))
+        walk([...path, t], new Set([...seen, t.receiver_account]));
+    }
+  };
+  for (const t of big) walk([t], new Set([t.sender_account, t.receiver_account]));
+  const part = sorted.filter((t) => t.amount >= 2e4),
+    pi = group(part, "receiver_account"),
+    po = group(part, "sender_account");
+  for (const t of part) {
+    const a = t.sender_account,
+      i = (pi.get(a) || []).filter((x) => x.time < t.time && x.time >= t.time - H);
+    if (!i.length) continue;
+    const start = Math.min(...i.map((x) => x.time)),
+      o = po.get(a).filter((x) => x.time > start && x.time <= t.time);
+    const si = i.reduce((s, x) => s + x.amount, 0),
+      so = o.reduce((s, x) => s + x.amount, 0);
+    if (i.length + o.length >= 3 && si >= 1e5 && so >= 0.8 * si && so <= 1.05 * si) {
+      for (const x of o)
+        if (!x.hits.transit_out)
+          x.hits.split_out = `Транзит по частям: получено ${i.length}, отправлено ${o.length} переводами за час`;
+      for (const x of i)
+        if (!x.hits.transit_in)
+          x.hits.split_in = "Получатель быстро переслал эти деньги частями или объединив с другими";
+    }
+  }
+  for (const t of tx) {
+    const k = Object.keys(t.hits).sort((a, b) => W[b] - W[a]);
+    t.score = Math.min(
+      k.every((x) => ["city_jump", "night", "new_large"].includes(x)) ? 65 : 100,
+      k.reduce((s, x) => s + W[x], 0),
+    );
+    t.why =
+      k
+        .slice(0, 3)
+        .map((x) => t.hits[x])
+        .join("; ") || "Признаки риска не сработали";
+  }
+  return tx;
+}

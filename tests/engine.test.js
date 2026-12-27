@@ -1,0 +1,63 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const { root, parse, score, accounts, chains, resultsCsv } = require("../scripts/engine");
+
+const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
+const head = csv.split("\n")[0];
+const demo = score(parse(csv));
+const byId = new Map(demo.map((t) => [t.transaction_id, t]));
+const one = (row) => parse(head + "\n" + row)[0];
+
+test("results.csv совпадает с расчётом и имеет нужный формат", () => {
+  const saved = fs.readFileSync(path.join(root, "results.csv"), "utf8");
+  assert.equal(saved, resultsCsv(demo));
+  assert.equal(saved.split("\n")[0], "transaction_id,risk_score");
+  assert.equal(saved.trim().split("\n").length, 1001);
+});
+
+test("одиночные очень крупные суммы получают высокий риск", () => {
+  for (const id of ["T000095", "T000240", "T000432", "T000642", "T000840"]) {
+    assert.ok(byId.get(id).score >= 70, id);
+    assert.match(byId.get(id).why, /Очень крупная сумма/);
+  }
+});
+
+test("у каждой оценки от 0 до 100 есть причина", () => {
+  for (const t of demo) {
+    assert.ok(t.score >= 0 && t.score <= 100);
+    if (t.score) assert.ok(Object.keys(t.hits).length > 0);
+  }
+});
+
+test("город, ночь и возраст счёта сами по себе не дают высокий риск", () => {
+  const weak = ["city_jump", "night", "new_large"];
+  for (const t of demo) if (Object.keys(t.hits).every((k) => weak.includes(k))) assert.ok(t.score < 70);
+});
+
+test("находятся три цепочки посредников и скор счетов", () => {
+  assert.deepEqual(
+    chains(demo)
+      .map((c) => c[0].sender_account)
+      .sort(),
+    ["ACC0010", "ACC0011", "ACC0012"],
+  );
+  assert.ok(accounts(demo).get("ACC0901") >= 70);
+});
+
+test("CSV: точка с запятой, кавычки и формат даты ISO", () => {
+  assert.equal(parse(csv.replace(/,/g, ";")).length, 1000);
+  assert.equal(one('T1,2026-11-01 08:00:00,A,B,"1,500",web,Алматы,10').amount, 1500);
+  assert.equal(one("T1,2026-11-01T03:00:00+05:00,A,B,1500,web,Алматы,10").timestamp, "2026-11-01 03:00:00");
+});
+
+test("CSV с ошибкой даёт понятное сообщение", () => {
+  assert.throws(() => parse("a,b\n1,2"), /Нет обязательных колонок/);
+  assert.throws(() => parse(head), /не содержит транзакций/);
+  assert.throws(() => one("T1,2026-11-01 08:00:00,A,B,abc,web,Алматы,10"), /Строка 2: сумма/);
+  assert.throws(
+    () => one("T1,2026-11-01 08:00:00,A,B,100,web,Алматы,"),
+    /пустое поле sender_account_age_days/,
+  );
+});

@@ -1,0 +1,14 @@
+{
+  "name": "trace-lite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Помощник аналитика: поиск подозрительных транзакций с объяснением риска и графом связей",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "build": "node scripts/build.js",
+    "test": "node --test tests/engine.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

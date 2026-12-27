@@ -1,0 +1,285 @@
+// Интерфейс: таблицы, карточки, фильтры и события.
+const $ = (id) => document.getElementById(id),
+  esc = (v) => String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const color = (s) => (s >= 70 ? "#ff5c5c" : s >= 40 ? "#e0a030" : "#7d8a99");
+let tx,
+  acc,
+  ch,
+  dl = null;
+const marked = new Set();
+function table(el, rows) {
+  el.innerHTML =
+    "<tr><th>ID<th>Откуда → куда<th>Сумма, ₸<th>Риск</tr>" +
+    rows
+      .map((t) => {
+        const id = esc(t.transaction_id),
+          on = marked.has(t.transaction_id);
+        return `<tr data-row class="${on ? "mk" : ""}" tabindex="0" style="cursor:pointer"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="4" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёту отправителя ${t.age} дн.<br><b>Причины:</b> ${esc(t.why)}<br><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+      })
+      .join("");
+}
+function toggle(e) {
+  const r = e.target.closest?.("tr[data-row]");
+  if (!r) return;
+  const d = r.nextElementSibling;
+  d.hidden = !d.hidden;
+  r.cells[0].textContent = (d.hidden ? "▸" : "▾") + r.cells[0].textContent.slice(1);
+}
+document.addEventListener("click", toggle);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") toggle(e);
+});
+const money = (v) => Math.round(v).toLocaleString("ru-RU") + " ₸";
+function info(a) {
+  const list = tx
+    .filter((t) => t.sender_account === a || t.receiver_account === a)
+    .sort((x, y) => x.time - y.time);
+  const when = (t) =>
+    `${t.timestamp.slice(8, 10)}.${t.timestamp.slice(5, 7)}.${t.timestamp.slice(0, 4)} ${t.timestamp.slice(11, 16)}`;
+  const link = (k) => `<button class="acc" data-n="${esc(k)}">${esc(k)}</button>`;
+  const inc = list.filter((t) => t.receiver_account === a),
+    out = list.filter((t) => t.sender_account === a);
+  const card = (title, l, key) =>
+    `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3><p>Возможная роль: ${role(a)}</p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
+  <p><button data-f="all">Все</button> <button data-f="in">Только получил</button> <button data-f="out">Только отправил</button></p>
+  <div class="s" style="max-height:320px"><table><tr><th>Время<th>Что<th>Счёт<th>Сумма<th>Риск</tr>${list
+    .map((t) => {
+      const i = t.receiver_account === a;
+      return `<tr class="${i ? "in" : "out"}"><td>${when(t)}<td>${i ? "⬇ от" : "⬆ кому"}<td>${link(i ? t.sender_account : t.receiver_account)}<td>${money(t.amount)}<td style="color:${color(t.score)}"><b>${t.score}</b>`;
+    })
+    .join("")}</table></div>
+  <p>Нажмите на номер счёта в таблице, чтобы перейти к нему.</p></div>`;
+}
+function role(a) {
+  const r = new Set();
+  for (const c of ch) {
+    if (c[0].sender_account === a) r.add("начало цепочки");
+    if (c[c.length - 1].receiver_account === a) r.add("конец цепочки");
+    if (c.slice(1).some((t) => t.sender_account === a)) r.add("посредник");
+  }
+  for (const t of tx) {
+    if (t.receiver_account === a && (t.hits.fan_in || t.hits.many_in)) r.add("сбор средств");
+    if (t.sender_account === a && t.hits.split_out) r.add("транзит по частям");
+    if (t.sender_account === a && t.hits.fan_out) r.add("веерная рассылка");
+    if (t.sender_account === a && t.hits.cycle) r.add("участник круга");
+  }
+  return [...r].join(", ") || "не определена";
+}
+function risks() {
+  const q = $("q").value.toLowerCase(),
+    l = $("lv").value;
+  table(
+    $("tb"),
+    tx
+      .filter(
+        (t) =>
+          (!l || (l === "m" ? marked.has(t.transaction_id) : level(t.score) === l)) &&
+          [t.transaction_id, t.sender_account, t.receiver_account, t.city]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      )
+      .sort((a, b) => ($("so").value === "amount" ? b.amount - a.amount : b.score - a.score)),
+  );
+}
+function graphView() {
+  const sel = $("ac").value;
+  const has = (c) => c && c.some((t) => t.sender_account === sel || t.receiver_account === sel),
+    n = has(ch[$("ch").value]) ? +$("ch").value : ch.findIndex(has);
+  if (n >= 0) {
+    $("ch").value = n;
+    hl = new Set(ch[n]);
+    chainView();
+  } else {
+    $("ch").value = "";
+    hl = new Set();
+    $("cg").textContent = `Счёт ${sel} не входит ни в одну цепочку посредников`;
+    $("ct").innerHTML = "";
+  }
+  $("gi").innerHTML = info(sel);
+  const top = tx
+    .filter((t) => t.sender_account === sel || t.receiver_account === sel)
+    .sort((a, b) => b.score - a.score)[0];
+  if (top)
+    $("why").textContent =
+      `Риск счёта ${sel}: ${acc.get(sel)} (${level(acc.get(sel))}). ` +
+      (top.score
+        ? `Самая рискованная операция ${top.transaction_id} (${top.sender_account === sel ? "отправитель" : "получатель"}): ${top.why}`
+        : "Признаки риска не сработали");
+  let seen = new Set([sel]);
+  for (let i = 0; i < +$("st").value; i++) {
+    const add = new Set(seen);
+    for (const t of tx) {
+      if (seen.has(t.sender_account)) add.add(t.receiver_account);
+      if (seen.has(t.receiver_account)) add.add(t.sender_account);
+    }
+    seen = add;
+  }
+  const e = tx.filter((t) => seen.has(t.sender_account) && seen.has(t.receiver_account)),
+    own = (t) => t.sender_account === sel || t.receiver_account === sel;
+  draw(
+    $("g"),
+    e.sort((a, b) => hl.has(b) - hl.has(a) || own(b) - own(a) || b.score - a.score).slice(0, 60),
+    sel,
+  );
+}
+function chainView() {
+  const c = ch[$("ch").value];
+  if (!c) {
+    $("cg").textContent = "Цепочки не найдены";
+    $("ct").innerHTML = "";
+    return;
+  }
+  const f = c[0],
+    l = c[c.length - 1],
+    link = (a) =>
+      `<span class="who"><button class="acc node" data-n="${esc(a)}" style="color:${color(acc.get(a))}">${esc(a)}</button>`;
+  $("cg").innerHTML = `<div class="cards">${[
+    ["Вошло", money(f.amount)],
+    ["Дошло до конца", money(l.amount)],
+    ["Минут", Math.round((l.time - f.time) / 6e4)],
+    ["Счетов", c.length + 1],
+  ]
+    .map(([k, v]) => `<span class="card">${k}<br><b style="font-size:26px">${v}</b></span>`)
+    .join(
+      "",
+    )}</div><div class="ribbon">${link(f.sender_account)}<small>источник</small></span>${c.map((t, i) => `<span class="hop" style="--d:${i * 0.45}s"><b>${money(t.amount)}</b><i></i>${i ? `через ${Math.round((t.time - c[i - 1].time) / 6e4)} мин` : t.timestamp.slice(11, 16)}<br>${Math.round((t.amount / f.amount) * 100)}% от входа</span>${link(t.receiver_account)}<small>${i === c.length - 1 ? "получатель" : "посредник"}</small></span>`).join("")}</div>`;
+  table($("ct"), c);
+}
+function load(text) {
+  try {
+    tx = score(parse(text));
+  } catch (e) {
+    $("sum").textContent = "Ошибка: " + e.message + ". Показаны прежние данные.";
+    return;
+  }
+  marked.clear();
+  acc = accounts(tx);
+  ch = chains(tx);
+  $("sum").innerHTML =
+    `<span class="cards">${[["Операций", tx.length], ["Счетов", acc.size], ["Общая сумма", money(tx.reduce((s, t) => s + t.amount, 0))], ...["высокий", "средний", "низкий"].map((l) => [l[0].toUpperCase() + l.slice(1) + " риск", tx.filter((t) => level(t.score) === l).length, l])].map(([k, v, l]) => `<span class="card"${l ? ` data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="cursor:pointer;border-top:3px solid ${color(l === "высокий" ? 70 : l === "средний" ? 40 : 0)}"` : ""}>${k}<br><b style="font-size:22px;pointer-events:none">${v}</b></span>`).join("")}</span>`;
+  $("ac").innerHTML = [...acc]
+    .map(([a, s]) => `<option value="${esc(a)}">${esc(a)}, риск ${s}</option>`)
+    .join("");
+  $("ch").innerHTML = ch
+    .map(
+      (c, i) =>
+        `<option value="${i}">${esc([c[0].sender_account, ...c.map((t) => t.receiver_account)].join(" → "))}</option>`,
+    )
+    .join("");
+  risks();
+  graphView();
+}
+$("lv").onchange = $("so").onchange = $("q").oninput = risks;
+$("ac").onchange = $("st").onchange = graphView;
+$("ch").onchange = () => {
+  chainView();
+  const c = ch[$("ch").value];
+  if (!c) return;
+  hl = new Set(c);
+  $("ac").value = c[0].receiver_account;
+  $("st").value = "2";
+  graphView();
+  $("gr").scrollIntoView({ behavior: "smooth" });
+};
+$("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (f) load(await f.text());
+};
+window.claude?.use?.("downloads")?.then((d) => {
+  if (d) {
+    dl = d;
+    $("dl").hidden = false;
+  }
+});
+if (!window.claude?.use) {
+  dl = {
+    save: async ({ filename, data }) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data], { type: "text/csv" }));
+      a.download = filename;
+      a.click();
+    },
+  };
+  $("dl").hidden = false;
+}
+$("dl").onclick = () => dl.save({ filename: "results.csv", data: resultsCsv(tx) }).catch(() => {});
+document.addEventListener("click", (e) => {
+  const id = e.target.dataset?.g;
+  if (!id) return;
+  const t = tx.find((x) => x.transaction_id === id),
+    pair = [t.sender_account, t.receiver_account];
+  const near = tx
+    .filter((x) => x !== t && (pair.includes(x.sender_account) || pair.includes(x.receiver_account)))
+    .sort((a, b) => b.score - a.score);
+  $("gh").textContent = `${id}: ${pair.join(" → ")}, риск ${t.score}`;
+  draw($("gv"), [t, ...near.slice(0, 39)], t.sender_account);
+  $("gd").showModal();
+});
+document.addEventListener("click", (e) => {
+  const id = e.target.dataset?.m;
+  if (!id) return;
+  marked.has(id) ? marked.delete(id) : marked.add(id);
+  document.querySelectorAll("[data-m]").forEach((b) => {
+    const on = marked.has(b.dataset.m);
+    b.setAttribute("aria-pressed", on);
+    b.textContent = on ? "Снять отметку" : "Отметить для проверки";
+    b.closest("tr").previousElementSibling.classList.toggle("mk", on);
+  });
+});
+$("gs").oninput = () => {
+  const q = $("gs").value.trim().toLowerCase();
+  $("gm").textContent = "";
+  if (!q) return;
+  const t = tx.find((x) => x.transaction_id.toLowerCase() === q),
+    list = [...acc.keys()];
+  const found = t
+    ? t.sender_account
+    : list.find((a) => a.toLowerCase() === q) || list.find((a) => a.toLowerCase().includes(q));
+  if (!found) {
+    $("gm").textContent = "Не найдено, граф не изменён";
+    return;
+  }
+  $("ac").value = found;
+  $("gm").textContent = "Показан счёт " + found;
+  graphView();
+};
+document.addEventListener("click", (e) => {
+  const a = e.target.dataset?.n;
+  if (!a) return;
+  $("ni").innerHTML = info(a);
+  $("nd").showModal();
+});
+document.addEventListener("click", (e) => {
+  const f = e.target.dataset?.f;
+  if (f) e.target.closest(".info").dataset.show = f;
+});
+const pick = (e) => {
+  const c = e.target.closest?.("[data-l]");
+  if (!c) return;
+  $("lv").value = c.dataset.l;
+  $("q").value = "";
+  risks();
+  $("tb").scrollIntoView({ behavior: "smooth", block: "center" });
+};
+document.addEventListener("click", pick);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") pick(e);
+});
+
+if (window.IntersectionObserver && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const io = new IntersectionObserver((es) =>
+    es.forEach((x) => {
+      if (x.isIntersecting) {
+        x.target.classList.add("in");
+        io.unobserve(x.target);
+      }
+    }),
+  );
+  document.querySelectorAll("h2,body>.s,body>details").forEach((x) => {
+    x.classList.add("rv");
+    io.observe(x);
+  });
+}
+load(DEMO_CSV);
