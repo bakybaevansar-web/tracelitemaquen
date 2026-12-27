@@ -1,8 +1,15 @@
 // Придуманные сценарии на новых счетах: каждый добавляется к демо-данным и считается отдельно.
 const HISTORY = [3, 5, 8, 11, 14]; // дни ноября с обычными небольшими переводами
 const history = (acc, city, amount) =>
-  HISTORY.map((d, i) => [`2026-11-${String(d).padStart(2, "0")} 12:0${i}:00`, acc, `H${acc}${i}`, amount + i * 500, city]);
-const at = (minutes, day = 20, hour = 13) => new Date(Date.UTC(2026, 10, day, hour, minutes)).toISOString().slice(0, 19).replace("T", " ");
+  HISTORY.map((d, i) => [
+    `2026-11-${String(d).padStart(2, "0")} 12:0${i}:00`,
+    acc,
+    `H${acc}${i}`,
+    amount + i * 500,
+    city,
+  ]);
+const at = (minutes, day = 20, hour = 13) =>
+  new Date(Date.UTC(2026, 10, day, hour, minutes)).toISOString().slice(0, 19).replace("T", " ");
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 // Строка: время, отправитель, получатель, сумма, город, возраст счёта. check: номера проверяемых строк.
@@ -30,7 +37,10 @@ module.exports = {
       ],
     },
     "Сбор на подарок, 6 по 5 000 ₸": { rows: range(6, (i) => [at(i * 8), `P${i}`, "GIFT", 5000, "Астана"]) },
-    "Раздал 5 друзьям по 3 000 ₸": { base: ["S1", "Астана", 10000], rows: range(5, (i) => [at(i * 8), "S1", `F${i}`, 3000, "Астана"]) },
+    "Раздал 5 друзьям по 3 000 ₸": {
+      base: ["S1", "Астана", 10000],
+      rows: range(5, (i) => [at(i * 8), "S1", `F${i}`, 3000, "Астана"]),
+    },
     "Зарплата 8 сотрудникам, раз в 5 минут": {
       base: ["FIRM", "Астана", 250000],
       rows: range(8, (i) => [at(i * 5), "FIRM", `W${i}`, 250000, "Астана"]),
@@ -39,10 +49,19 @@ module.exports = {
     "Отпуск в Анталье": { base: ["S1", "Астана", 20000], rows: [[at(0), "S1", "HOTEL", 40000, "Анталья"]] },
   },
   fraud: {
-    "Цепочка из 3 переводов по 60 000 ₸": { rows: range(3, (i) => [at(i * 12), `C${i}`, `C${i + 1}`, 60000 - i * 2000, "Алматы"]) },
-    "Сбор: 6 отправителей по 50 000 ₸": { rows: range(6, (i) => [at(i * 8), `V${i}`, "DROP", 50000, "Астана"]) },
-    "Веер: 6 по 300 000 ₸": { base: ["S1", "Астана", 10000], rows: range(6, (i) => [at(i * 8), "S1", `D${i}`, 300000, "Астана"]) },
-    "Круг из 3 счетов по 60 000 ₸": { rows: range(3, (i) => [at(i * 80), `R${i}`, `R${(i + 1) % 3}`, 60000 - i * 1000, "Астана"]) },
+    "Цепочка из 3 переводов по 60 000 ₸": {
+      rows: range(3, (i) => [at(i * 12), `C${i}`, `C${i + 1}`, 60000 - i * 2000, "Алматы"]),
+    },
+    "Сбор: 6 отправителей по 50 000 ₸": {
+      rows: range(6, (i) => [at(i * 8), `V${i}`, "DROP", 50000, "Астана"]),
+    },
+    "Веер: 6 по 300 000 ₸": {
+      base: ["S1", "Астана", 10000],
+      rows: range(6, (i) => [at(i * 8), "S1", `D${i}`, 300000, "Астана"]),
+    },
+    "Круг из 3 счетов по 60 000 ₸": {
+      rows: range(3, (i) => [at(i * 80), `R${i}`, `R${(i + 1) % 3}`, 60000 - i * 1000, "Астана"]),
+    },
     "Транзит по частям": {
       rows: [
         ...range(3, (i) => [at(i * 5), `A${i}`, "MID", 40000, "Астана"]),
@@ -70,7 +89,10 @@ module.exports = {
   run({ parse, score }, demoCsv, s) {
     const rows = [...(s.base ? history(...s.base) : []), ...s.rows];
     const text = rows
-      .map(([time, from, to, amount, city, age = 700], i) => `S${i},${time},${from},${to},${amount},web,${city},${age}`)
+      .map(
+        ([time, from, to, amount, city, age = 700], i) =>
+          `S${i},${time},${from},${to},${amount},web,${city},${age}`,
+      )
       .join("\n");
     const tx = score(parse(demoCsv.trimEnd() + "\n" + text)).slice(-s.rows.length);
     return (s.check || s.rows.map((_, i) => i)).map((i) => tx[i]);

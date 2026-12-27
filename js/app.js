@@ -240,24 +240,24 @@ $("file").onchange = async (e) => {
   if (!$("err").textContent) $("fn").textContent = `Открыт файл ${f.name}. Он не покидает браузер.`;
   e.target.value = ""; // чтобы исправленный файл с тем же именем можно было выбрать снова
 };
-window.claude?.use?.("downloads")?.then((d) => {
-  if (d) {
-    dl = d;
-    $("dl").hidden = false;
-  }
-});
-if (!window.claude?.use) {
-  dl = {
-    save: async ({ filename, data }) => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([data], { type: "text/csv" }));
-      a.download = filename;
-      a.click();
-    },
-  };
-  $("dl").hidden = false;
+// Сохранение файла: через Claude, если страница открыта там, иначе обычной загрузкой браузера.
+window.claude?.use?.("downloads")?.then(
+  (d) => (dl = d),
+  () => {},
+);
+async function saveFile(filename, data) {
+  if (dl) return dl.save({ filename, data });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([data], { type: filename.endsWith(".pdf") ? "application/pdf" : "text/csv" }),
+  );
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-$("dl").onclick = () => dl.save({ filename: "results.csv", data: resultsCsv(tx) }).catch(() => {});
+$("dl").onclick = () => saveFile("results.csv", resultsCsv(tx)).catch(() => {});
 document.addEventListener("click", (e) => {
   const id = e.target.dataset?.g;
   if (!id) return;

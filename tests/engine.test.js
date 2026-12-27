@@ -76,6 +76,7 @@ test("причина относится к правильной стороне �
 
 test("у каждого признака есть вес и описание для справки", () => {
   assert.deepEqual(Object.keys(RULES).sort(), Object.keys(W).sort());
+  for (const k of Object.keys(RULES)) assert.ok(RULES[k].name && RULES[k].when, k);
 });
 
 test("группы связанных счетов", () => {
