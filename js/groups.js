@@ -22,7 +22,10 @@ function findSchemes() {
   setFilter("");
 }
 // Фильтр в два шага: сначала вид (риск, схема, проверка), затем уточнение. Второй список виден, только когда нужен.
+const inReview = (t, v) =>
+  v === "new" ? t.score >= 70 && !statusOf(t.transaction_id) : statusOf(t.transaction_id) === v;
 function filterOptions(kind) {
+  const count = (v) => tx.filter((t) => inReview(t, v)).length;
   if (kind === "risk")
     return ["высокий", "средний", "низкий"].map((l) => [
       l,
@@ -35,8 +38,10 @@ function filterOptions(kind) {
     ];
   if (kind === "check")
     return [
-      ["yes", "Отмеченные для проверки"],
-      ["no", "Высокий риск, не отмечены"],
+      ["new", `Высокий риск, не рассмотрены: ${count("new")}`],
+      ["check", `На проверке: ${count("check")}`],
+      ["confirmed", `Подозрение подтверждено: ${count("confirmed")}`],
+      ["false", `Ложная тревога: ${count("false")}`],
     ];
   return [];
 }
@@ -47,15 +52,17 @@ function setFilter(kind, value) {
   $("sc").hidden = !options.length;
   if (value !== undefined) $("sc").value = value;
 }
+// После нового заключения обновляем только числа в списке: строка остаётся на месте, пока аналитик с ней работает.
+function refreshCheckOptions() {
+  if ($("lv").value === "check")
+    filterOptions("check").forEach(([, text], i) => ($("sc").options[i].textContent = text));
+}
 function passesFilter(t) {
   const kind = $("lv").value,
     v = $("sc").value;
   if (kind === "risk") return level(t.score) === v;
   if (kind === "scheme") return v === "" ? schemeOf.has(t) : schemeOf.get(t) === schemes[v];
-  if (kind === "check")
-    return v === "yes"
-      ? marked.has(t.transaction_id)
-      : level(t.score) === "высокий" && !marked.has(t.transaction_id);
+  if (kind === "check") return inReview(t, v);
   return true;
 }
 function schemeTag(t) {

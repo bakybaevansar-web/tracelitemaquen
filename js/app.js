@@ -6,22 +6,27 @@ let tx,
   acc,
   ch,
   dl = null;
-const marked = new Set();
 function table(el, rows) {
   el.innerHTML =
     '<tr class="hd"><th>ID<th>Отправитель → получатель<th>Сумма, ₸<th>Схема<th>Риск</tr>' +
     rows
       .map((t) => {
         const id = esc(t.transaction_id),
-          on = marked.has(t.transaction_id);
-        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников" class="${on ? "mk" : ""}" tabindex="0"><td>▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td>${schemeTag(t)}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="5" style="text-align:left;white-space:normal">${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёт отправителя открыт ${t.age} дн. назад${scoreBreakdown(t)}<button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button> <button data-m="${id}" aria-pressed="${on}">${on ? "Снять отметку" : "Отметить для проверки"}</button></tr>`;
+          st = STATUSES[statusOf(t.transaction_id)];
+        return `<tr data-row="${id}" title="Двойной щелчок: показать связи и посредников"${st ? ` class="mk" style="--stamp:${st.color}"` : ""} tabindex="0"><td data-mark="${st?.label || ""}">▸ ${id}<td>${esc(t.sender_account)} → ${esc(t.receiver_account)}<td>${t.amount.toLocaleString("ru-RU")}<td>${schemeTag(t)}<td style="color:${color(t.score)}"><b>${t.score}</b></tr><tr hidden><td colspan="5" style="text-align:left;white-space:normal"></tr>`;
       })
       .join("");
+}
+// Подробности строим при раскрытии: так таблица на тысячи операций остаётся быстрой.
+function detail(t) {
+  const id = esc(t.transaction_id);
+  return `${esc(t.timestamp)}, ${esc(t.city)}, ${esc(t.channel)}, счёт отправителя открыт ${t.age} дн. назад${scoreBreakdown(t)}<div class="bar"><button data-id="${id}">ИИ-справка</button> <button data-g="${id}">Граф связей</button></div>${reviewForm(t.transaction_id)}`;
 }
 function toggle(e) {
   const r = e.target.closest?.("tr[data-row]");
   if (!r || e.target.closest("[data-scheme]")) return;
   const d = r.nextElementSibling;
+  if (d.hidden) d.cells[0].innerHTML = detail(tx.find((t) => t.transaction_id === r.dataset.row));
   d.hidden = !d.hidden;
   r.cells[0].textContent = (d.hidden ? "▸" : "▾") + r.cells[0].textContent.slice(1);
 }
@@ -76,12 +81,12 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><p><button data-help-account="${esc(a)}">ИИ-справка по счёту</button> <button data-report="${esc(a)}">Скачать отчёт по счёту</button></p><div class="cards">${card("⬇ Поступления", inc, "sender_account")}${card("⬆ Списания", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Поступления</button> <button data-f="out">Списания</button></p>
   <div class="s" style="max-height:320px"><table><tr><th>Время<th>Тип<th>Контрагент<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {
       const i = t.receiver_account === a;
-      return `<tr class="${i ? "in" : "out"}"><td>${when(t)}<td>${i ? "⬇ Поступление" : "⬆ Списание"}<td>${link(i ? t.sender_account : t.receiver_account)}<td>${money(t.amount)}<td style="color:${color(t.score)}"><b>${t.score}</b><td class="reason">${t.score ? esc(t.why) : "—"}`;
+      return `<tr class="${i ? "in" : "out"}"><td>${when(t)}<td>${i ? "⬇ Поступление" : "⬆ Списание"}<td>${link(i ? t.sender_account : t.receiver_account)}<td>${money(t.amount)}<td style="color:${color(t.score)}"><b>${t.score}</b><td class="reason">${statusOf(t.transaction_id) ? `<b>${statusLabel(t.transaction_id)}.</b> ` : ""}${t.score ? esc(t.why) : "—"}`;
     })
     .join("")}</table></div>
   <p>Чтобы открыть профиль контрагента, нажмите на номер счёта.</p></div>`;
@@ -195,16 +200,17 @@ function load(text) {
     return;
   }
   $("err").textContent = "";
-  marked.clear();
+  loadReviews(text);
   acc = accounts(tx);
   ch = chains(tx);
   const amount = (l) => tx.filter((t) => level(t.score) === l).length;
   const stat = (name, value) => `<span class="card">${name}<b class="num">${value}</b></span>`;
   const riskStat = (l, name, s, main) =>
-    `<span class="card ${main}" data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="--c:${color(s)}">${name}<b class="num">${amount(l)}</b></span>`;
+    `<span class="card ${main}" data-l="${l}" role="button" tabindex="0" title="Показать эти операции" style="--c:${color(s)}">${name}<b class="num">${amount(l)}</b>${main && `<small id="done"></small><i class="track"><i id="bar"></i></i>`}</span>`;
   $("sum").innerHTML =
     `<div class="cards stats">${riskStat("высокий", "Высокий риск: приоритетная проверка", 70, "main")}${riskStat("средний", "Средний риск", 40, "")}${riskStat("низкий", "Низкий риск", 0, "")}${stat("Операций", tx.length)}${stat("Счетов", acc.size)}${stat("Общая сумма", money(tx.reduce((s, t) => s + t.amount, 0)))}</div>`;
   countUp($("sum"));
+  showProgress();
   $("ac").innerHTML = [...acc]
     .map(([a, s]) => `<option value="${esc(a)}">${esc(a)}, риск ${s}</option>`)
     .join("");
@@ -274,17 +280,6 @@ document.addEventListener("click", (e) => {
   $("gh").textContent = `${id}: ${pair.join(" → ")}, риск ${t.score}`;
   draw($("gv"), [t, ...near.slice(0, 39)], t.sender_account);
   $("gd").showModal();
-});
-document.addEventListener("click", (e) => {
-  const id = e.target.dataset?.m;
-  if (!id) return;
-  marked.has(id) ? marked.delete(id) : marked.add(id);
-  document.querySelectorAll("[data-m]").forEach((b) => {
-    const on = marked.has(b.dataset.m);
-    b.setAttribute("aria-pressed", on);
-    b.textContent = on ? "Снять отметку" : "Отметить для проверки";
-    b.closest("tr").previousElementSibling.classList.toggle("mk", on);
-  });
 });
 $("gs").oninput = () => {
   const q = $("gs").value.trim().toLowerCase();

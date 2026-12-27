@@ -27,7 +27,7 @@ body {
     sans-serif;
   margin: 0 auto;
   max-width: 1072px;
-  padding: 24px 16px 48px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(48px + env(safe-area-inset-bottom, 0px));
 }
 h1 {
   font-size: 32px;
@@ -373,13 +373,13 @@ svg text {
 }
 tr.mk,
 tr.mk:hover {
-  background: #e0b13022;
+  background: color-mix(in srgb, var(--stamp) 12%, transparent);
 }
 tr.mk td:first-child {
   box-shadow: inset 5px 0 var(--stamp);
 }
 tr.mk td:first-child::after {
-  content: "На проверке";
+  content: attr(data-mark);
   display: inline-block;
   margin-left: 10px;
   padding: 0 6px;
@@ -580,6 +580,12 @@ tr[data-row] {
   .tag {
     min-height: 32px;
   }
+  .s {
+    max-height: 78vh;
+  }
+  .review {
+    padding: 12px;
+  }
 }
 
 #ht small {
@@ -750,6 +756,73 @@ svg .flow {
     stroke-dashoffset: -24.1;
   }
 }
+
+/* Заключение аналитика */
+.review {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.review .bar {
+  margin: 8px 0;
+}
+.review .hint {
+  margin: 4px 0 0;
+}
+.review [aria-pressed="true"] {
+  background: var(--st);
+  border-color: var(--st);
+  color: #14181f;
+  font-weight: 700;
+}
+textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 8px 12px;
+  resize: vertical;
+}
+#done {
+  color: var(--fg);
+  opacity: 0.85;
+  font-size: 13px;
+}
+.track {
+  display: block;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: var(--pill);
+  background: var(--line);
+  overflow: hidden;
+}
+#bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #4bb58a;
+  transition: width 0.4s var(--ease);
+}
+#da p {
+  white-space: pre-wrap;
+  margin: 8px 0 0;
+}
+#da {
+  border-color: var(--blue);
+}
+#dt li {
+  margin: 6px 0;
+}
+#dt .acc,
+#da .acc {
+  min-height: 0;
+  background: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

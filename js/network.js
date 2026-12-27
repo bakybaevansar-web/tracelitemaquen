@@ -51,6 +51,10 @@ function accountReasons(tx, a) {
         sent,
         other: sent ? t.receiver_account : t.sender_account,
         count: list.length,
+        ids: [...list]
+          .sort((x, y) => y.score - x.score)
+          .slice(0, 5)
+          .map((x) => x.transaction_id),
       };
     });
 }

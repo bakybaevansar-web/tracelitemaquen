@@ -32,7 +32,8 @@ function accountCsv(a) {
       "Город",
       "Оценка риска",
       "Основания",
-      "Отмечено для проверки",
+      "Заключение аналитика",
+      "Комментарий аналитика",
     ],
     ...accountTx(a).map((t) => {
       const sent = t.sender_account === a;
@@ -46,7 +47,8 @@ function accountCsv(a) {
         t.city,
         t.score,
         t.why,
-        marked.has(t.transaction_id) ? "да" : "",
+        statusLabel(t.transaction_id),
+        noteOf(t.transaction_id),
       ];
     }),
   ];
@@ -261,7 +263,7 @@ async function accountPdf(a) {
       { title: "Признаки", width: 176 },
     ],
     list.slice(0, MAX_REPORT_ROWS).map((t) => [
-      t.transaction_id + (marked.has(t.transaction_id) ? " (отмечено)" : ""),
+      t.transaction_id,
       t.timestamp.slice(0, 16),
       `${t.sender_account === a ? "Списание:" : "Поступление:"} ${other(t)}`,
       money(t.amount),
@@ -277,6 +279,40 @@ async function accountPdf(a) {
     doc.text(`Показаны первые ${MAX_REPORT_ROWS} из ${list.length}. Полный перечень приведён в отчёте CSV.`, {
       color: MUTED,
     });
+
+  // Заключения аналитика
+  const reviewed = list.filter((t) => reviews.has(t.transaction_id));
+  if (reviewed.length) {
+    doc.heading("Заключения аналитика по операциям");
+    doc.table(
+      [
+        { title: "Операция", width: 82 },
+        { title: "Сумма", width: 92, align: "right" },
+        { title: "Риск", width: 46, align: "right" },
+        { title: "Заключение", width: 134 },
+        { title: "Комментарий", width: 250 },
+        { title: "Дата", width: 94 },
+      ],
+      reviewed.map((t) => {
+        const r = reviews.get(t.transaction_id);
+        return [
+          t.transaction_id,
+          money(t.amount),
+          { text: String(t.score), color: PRINT_COLOR(t.score), bold: true },
+          {
+            text: STATUSES[r.status]
+              ? r.status === "check"
+                ? "На проверке"
+                : STATUSES[r.status].action
+              : "Без заключения",
+            bold: true,
+          },
+          r.note || "—",
+          new Date(r.at).toLocaleDateString("ru-RU"),
+        ];
+      }),
+    );
+  }
 
   // Ограничения и решение
   doc.heading("Ограничения оценки", 90);
