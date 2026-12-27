@@ -103,22 +103,16 @@ function role(a) {
 }
 function risks() {
   const q = $("q").value.toLowerCase(),
-    l = $("lv").value,
-    g = $("sc").value && schemes[$("sc").value];
-  table(
-    $("tb"),
-    tx
-      .filter(
-        (t) =>
-          (!l || (l === "m" ? marked.has(t.transaction_id) : level(t.score) === l)) &&
-          (!g || schemeOf.get(t) === g) &&
-          [t.transaction_id, t.sender_account, t.receiver_account, t.city]
-            .join(" ")
-            .toLowerCase()
-            .includes(q),
-      )
-      .sort((a, b) => ($("so").value === "amount" ? b.amount - a.amount : b.score - a.score)),
-  );
+    byAmount = $("so").value === "amount";
+  const rows = tx
+    .filter(
+      (t) =>
+        passesFilter(t) &&
+        [t.transaction_id, t.sender_account, t.receiver_account, t.city].join(" ").toLowerCase().includes(q),
+    )
+    .sort((a, b) => (byAmount ? b.amount - a.amount : b.score - a.score));
+  table($("tb"), rows);
+  $("none").hidden = rows.length > 0;
 }
 // focus: операция, по которой открыли граф; её стрелка выделяется всегда.
 function graphView(focus) {
@@ -223,7 +217,11 @@ function load(text) {
   risks();
   graphView();
 }
-$("lv").onchange = $("so").onchange = $("sc").onchange = $("q").oninput = risks;
+$("lv").onchange = () => {
+  setFilter($("lv").value);
+  risks();
+};
+$("so").onchange = $("sc").onchange = $("q").oninput = risks;
 $("ac").onchange = $("st").onchange = graphView;
 $("ch").onchange = () => {
   chainView();
@@ -314,8 +312,7 @@ document.addEventListener("click", (e) => {
 const pick = (e) => {
   const c = e.target.closest?.("[data-l]");
   if (!c) return;
-  $("lv").value = c.dataset.l;
-  $("sc").value = "";
+  setFilter("risk", c.dataset.l);
   $("q").value = "";
   risks();
   $("tb").scrollIntoView({ behavior: "smooth", block: "center" });

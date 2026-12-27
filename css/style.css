@@ -64,6 +64,51 @@ details {
   margin: 0 0 16px;
 }
 
+.section {
+  margin: 48px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+.section .lead {
+  margin-top: 16px;
+}
+/* Плавное раскрытие. Где браузер не умеет менять высоту до auto, остаётся появление карточек. */
+:root {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 0.35s ease,
+    content-visibility 0.35s allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+}
+.section[open] .lead,
+.section[open] .card {
+  animation: rise 0.4s ease both;
+}
+.section[open] .card:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.section[open] .card:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.section[open] .card:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.section[open] .card:nth-child(5) {
+  animation-delay: 0.24s;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* Поля и кнопки */
 input,
 select,
@@ -529,8 +574,6 @@ tr[data-row] {
     flex: 1 1 100%;
     justify-content: center;
   }
-  .bar > #lv,
-  .bar > #so,
   .bar > #ac,
   .bar > #st {
     flex: 1 1 40%;
