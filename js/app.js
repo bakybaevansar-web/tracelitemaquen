@@ -257,6 +257,7 @@ document.addEventListener("click", (e) => {
   if (!a) return;
   $("ni").innerHTML = info(a);
   $("nd").showModal();
+  $("nd").scrollTop = 0; // причины всегда видны сразу
 });
 document.addEventListener("click", (e) => {
   const f = e.target.dataset?.f;
