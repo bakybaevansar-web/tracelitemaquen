@@ -322,3 +322,24 @@ svg .dim {
     transition: none !important;
   }
 }
+.reasons {
+  border-left: 4px solid;
+  background: #1a2029;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+.reasons ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+.reasons li {
+  margin: 6px 0;
+}
+.reasons small {
+  opacity: 0.75;
+}
+td.reason:last-child {
+  white-space: normal;
+  text-align: left;
+  min-width: 260px;
+}

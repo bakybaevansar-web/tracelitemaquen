@@ -30,6 +30,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter") toggle(e);
 });
 const money = (v) => Math.round(v).toLocaleString("ru-RU") + " ₸";
+function reasonsBlock(a) {
+  const reasons = accountReasons(tx, a);
+  if (!reasons.length) return `<p>Признаки риска не сработали.</p>`;
+  const item = (r) =>
+    `<li>${r.own ? "" : `У второй стороны, ${esc(r.other)}: `}${esc(r.text)}<br><small>${esc(r.example.transaction_id)}: счёт ${r.sent ? "отправил" : "получил"} ${money(r.example.amount)}${r.count > 1 ? `, всего таких операций: ${r.count}` : ""}</small></li>`;
+  return `<div class="reasons" style="border-color:${color(acc.get(a))}"><b>${acc.get(a) >= 40 ? "Почему счёт стоит проверить" : "Слабые сигналы"}</b><ol>${reasons.map(item).join("")}</ol><small>Это подсказка, а не вывод о нарушении. Решение принимает аналитик.</small></div>`;
+}
 function info(a) {
   const list = tx
     .filter((t) => t.sender_account === a || t.receiver_account === a)
@@ -41,12 +48,12 @@ function info(a) {
     out = list.filter((t) => t.sender_account === a);
   const card = (title, l, key) =>
     `<div class="card"><b>${title}: ${money(l.reduce((s, t) => s + t.amount, 0))}</b><br>переводов: ${l.length}, счетов: ${new Set(l.map((t) => t[key])).size}${l.length ? `<br>с ${when(l[0])}<br>по ${when(l[l.length - 1])}` : ""}</div>`;
-  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3><p>Возможная роль: ${role(a)}</p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
+  return `<div class="info"><h3>Счёт ${esc(a)}, риск ${acc.get(a)} (${level(acc.get(a))})</h3>${reasonsBlock(a)}<p>Возможная роль: ${role(a)}</p><div class="cards">${card("⬇ Получил", inc, "sender_account")}${card("⬆ Отправил", out, "receiver_account")}</div>
   <p><button data-f="all">Все</button> <button data-f="in">Только получил</button> <button data-f="out">Только отправил</button></p>
-  <div class="s" style="max-height:320px"><table><tr><th>Время<th>Что<th>Счёт<th>Сумма<th>Риск</tr>${list
+  <div class="s" style="max-height:320px"><table><tr><th>Время<th>Что<th>Счёт<th>Сумма<th>Риск<th>Причина</tr>${list
     .map((t) => {
       const i = t.receiver_account === a;
-      return `<tr class="${i ? "in" : "out"}"><td>${when(t)}<td>${i ? "⬇ от" : "⬆ кому"}<td>${link(i ? t.sender_account : t.receiver_account)}<td>${money(t.amount)}<td style="color:${color(t.score)}"><b>${t.score}</b>`;
+      return `<tr class="${i ? "in" : "out"}"><td>${when(t)}<td>${i ? "⬇ от" : "⬆ кому"}<td>${link(i ? t.sender_account : t.receiver_account)}<td>${money(t.amount)}<td style="color:${color(t.score)}"><b>${t.score}</b><td class="reason">${t.score ? esc(t.why) : "—"}`;
     })
     .join("")}</table></div>
   <p>Нажмите на номер счёта в таблице, чтобы перейти к нему.</p></div>`;

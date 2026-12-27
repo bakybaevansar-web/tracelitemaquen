@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const { root, parse, score, accounts, chains, resultsCsv } = require("../scripts/engine");
+const { root, parse, score, accounts, accountReasons, chains, resultsCsv } = require("../scripts/engine");
 
 const csv = fs.readFileSync(path.join(root, "data", "transactions.csv"), "utf8");
 const head = csv.split("\n")[0];
@@ -44,6 +44,21 @@ test("находятся три цепочки посредников и ско�
     ["ACC0010", "ACC0011", "ACC0012"],
   );
   assert.ok(accounts(demo).get("ACC0901") >= 70);
+});
+
+test("у каждого счёта с риском есть 1–3 причины", () => {
+  for (const [a, s] of accounts(demo)) {
+    const n = accountReasons(demo, a).length;
+    assert.ok(n <= 3 && (s === 0 || n >= 1), a);
+  }
+});
+
+test("причина относится к правильной стороне перевода", () => {
+  const mule = accountReasons(demo, "ACC0902").find((r) => r.key === "transit_out");
+  assert.equal(mule.example.transaction_id, "T000129");
+  assert.ok(mule.own && mule.sent);
+  const receiver = accountReasons(demo, "ACC0143")[0];
+  assert.ok(!receiver.own && receiver.other === "ACC0063");
 });
 
 test("CSV: точка с запятой, кавычки и формат даты ISO", () => {

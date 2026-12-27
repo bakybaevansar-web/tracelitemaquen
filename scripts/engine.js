@@ -8,5 +8,5 @@ const code = files.map((f) => fs.readFileSync(path.join(root, "js", f + ".js"), 
 
 module.exports = {
   root,
-  ...new Function(code + "\nreturn { parse, score, accounts, chains, level, resultsCsv };")(),
+  ...new Function(code + "\nreturn { parse, score, accounts, accountReasons, chains, level, resultsCsv };")(),
 };

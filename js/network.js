@@ -15,6 +15,45 @@ function accounts(tx) {
       .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])),
   );
 }
+// Эти признаки описывают получателя, остальные описывают отправителя; круг касается обоих.
+const ABOUT_RECEIVER = new Set(["fan_in", "many_in", "transit_in", "split_in"]);
+// До трёх главных причин риска счёта с примером операции.
+// own: признак описывает сам счёт, иначе это поведение второй стороны перевода.
+function accountReasons(tx, a) {
+  const found = new Map();
+  for (const t of tx) {
+    const sent = t.sender_account === a;
+    if (!sent && t.receiver_account !== a) continue;
+    for (const key of Object.keys(t.hits)) {
+      const own = key === "cycle" || sent !== ABOUT_RECEIVER.has(key);
+      const r = found.get(key);
+      if (!r || (own && !r.own)) found.set(key, { key, own, list: [t] });
+      else if (own === r.own) r.list.push(t);
+    }
+  }
+  // Вход и выход одного транзита это один факт: оставляем выход.
+  for (const [i, o] of [
+    ["transit_in", "transit_out"],
+    ["split_in", "split_out"],
+  ])
+    if (found.get(o)?.own && found.get(i)?.own) found.delete(i);
+  return [...found.values()]
+    .sort((x, y) => W[y.key] - W[x.key] || y.own - x.own)
+    .slice(0, 3)
+    .map(({ key, own, list }) => {
+      const t = list.reduce((x, y) => (y.score > x.score ? y : x));
+      const sent = t.sender_account === a;
+      return {
+        key,
+        own,
+        text: t.hits[key],
+        example: t,
+        sent,
+        other: sent ? t.receiver_account : t.sender_account,
+        count: list.length,
+      };
+    });
+}
 function chains(tx) {
   const s = tx.filter((t) => t.amount >= 5e4).sort((a, b) => a.time - b.time),
     by = group(s, "sender_account"),
