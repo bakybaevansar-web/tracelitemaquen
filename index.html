@@ -17,7 +17,7 @@
 <h2 id="gr">Граф связей</h2>
 <div class="bar"><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-help-account>Спросить ассистента</button> <button data-report>Скачать отчёт по счёту</button></div>
 <p id="gm" role="status"></p>
-<div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Граф читается сверху вниз: отправители, выбранный счёт (крупный круг), получатели.</div><div><b>Наведите на счёт или стрелку</b>, чтобы увидеть суммы переводов. На телефоне коснитесь их.</div><div><b>Нажмите на счёт</b>, чтобы открыть его профиль. На телефоне коснитесь счёта ещё раз.</div><div><b>Дважды нажмите на счёт</b>, чтобы перейти к его графу.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
+<div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Граф читается сверху вниз: отправители, выбранный счёт (крупный круг), получатели.</div><div><b>Наведите на счёт</b>, чтобы увидеть суммы его переводов. На телефоне коснитесь счёта.</div><div><b>Нажмите на стрелку</b>, чтобы увидеть перевод, а для цепочки весь путь средств. Нажатие мимо убирает суммы.</div><div><b>Масштаб</b>: сведите или разведите два пальца на тачпаде. С мышью: Ctrl и колесо или кнопки над графом.</div><div><b>Нажмите на счёт</b>, чтобы открыть его профиль. На телефоне коснитесь счёта ещё раз.</div><div><b>Дважды нажмите на счёт</b>, чтобы перейти к его графу.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
 <details><summary>История переводов счёта</summary><div id="gi"></div></details>
 <details open><summary><h2>Цепочки посредников</h2></summary><select id="ch" aria-label="Цепочка"></select><div class="s" id="cg"></div><div class="s"><table id="ct" class="ops"></table></div></details>
 <details id="limits" class="section"><summary><h2>Ограничения системы</h2></summary>
@@ -45,6 +45,7 @@
 <script src="js/motion.js"></script>
 <script src="js/graph.js"></script>
 <script src="js/graph-hover.js"></script>
+<script src="js/graph-zoom.js"></script>
 <script src="js/assistant.js"></script>
 <script src="js/explain.js"></script>
 <script src="js/pdf.js"></script>

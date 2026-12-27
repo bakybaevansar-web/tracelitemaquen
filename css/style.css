@@ -413,7 +413,9 @@ tr:not([hidden]) > td[colspan] {
 .rv {
   opacity: 0;
   transform: translateY(14px);
-  transition: 0.45s;
+  transition:
+    opacity 0.45s,
+    transform 0.45s;
 }
 .rv.in {
   opacity: 1;
@@ -729,6 +731,13 @@ svg {
   touch-action: manipulation;
   user-select: none;
 }
+#g,
+#gv {
+  overflow-anchor: none;
+}
+svg [data-e] {
+  cursor: pointer;
+}
 svg .hit {
   stroke: transparent;
   stroke-width: 18;
@@ -751,6 +760,7 @@ svg .sums .flow {
 .sums rect {
   fill: var(--panel);
   stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 svg .sum,
 svg .sum-card {
@@ -760,6 +770,7 @@ svg .sum-card {
 }
 svg .sums text {
   animation: none;
+  font-size: calc(14px * var(--u, 1));
 }
 .sum text,
 .sums .big {
@@ -768,11 +779,26 @@ svg .sums text {
 .sum-card rect {
   stroke: var(--fg);
 }
-.sums .big {
-  font-size: 15px;
+svg .sums .big {
+  font-size: calc(15px * var(--u, 1));
 }
 .sums .soft {
   opacity: 0.75;
+}
+.zoom {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.zoom button {
+  min-width: var(--control);
+}
+.zoom output {
+  min-width: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 @keyframes label {
   from {

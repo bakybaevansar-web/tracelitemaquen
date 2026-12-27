@@ -1,4 +1,4 @@
-// Отрисовка графа связей (SVG). Суммы при наведении и переход к счёту: graph-hover.js.
+// Отрисовка графа связей (SVG). Суммы и переход к счёту: graph-hover.js, масштаб: graph-zoom.js.
 let hl = new Set();
 const shown = new WeakMap(); // что нарисовано в каждом svg: операции и координаты счетов
 function draw(el, edges, sel) {
@@ -79,7 +79,13 @@ function draw(el, edges, sel) {
       )
       .join("") +
     "</svg>";
-  shown.set(el.firstChild, { edges, pos });
+  const svg = el.firstChild,
+    width = svg.width.baseVal.value,
+    height = svg.height.baseVal.value;
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  shown.set(svg, { edges, pos, width, height, zoom: 1 });
+  el.style.height = "";
+  showZoom(el);
   // Если граф больше экрана, сразу показываем главный счёт по центру.
   const main = pos.get(sel);
   if (main)

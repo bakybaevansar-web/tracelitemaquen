@@ -1,7 +1,8 @@
-// Граф: суммы переводов при наведении и переход к графу счёта двойным нажатием.
+// Граф: суммы при наведении на счёт и нажатии на стрелку, переход к графу счёта двойным нажатием.
 const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)",
   DOUBLE = 320; // мс между нажатиями, которые считаем двойным
-let focused = null, // { svg, key }: на чём сейчас показаны суммы
+let focused = null, // { svg, key, target, point }: на чём сейчас показаны суммы
+  pinned = null, // то же для нажатой стрелки: держится, пока её не снимут
   touch = false, // последнее действие было касанием
   freshTap = false, // касание только что показало суммы, профиль откроет следующее
   moving = false; // граф ещё едет к новому счёту, координаты неточны
@@ -38,13 +39,14 @@ function clearFocus() {
 // Узкий граф стоит посередине широкого блока, поля по бокам тоже можно занимать.
 function visibleArea(svg) {
   const s = svg.getBoundingClientRect(),
-    c = svg.parentElement.getBoundingClientRect();
-  const y = Math.max(c.top, 0) - s.top;
+    c = svg.parentElement.getBoundingClientRect(),
+    z = shown.get(svg).zoom,
+    y = Math.max(c.top, 0) - s.top;
   return {
-    x: c.left - s.left + 4,
-    y: y + 4,
-    w: c.width - 8,
-    h: Math.min(s.bottom, c.bottom, innerHeight) - s.top - y - 8,
+    x: (c.left - s.left + 4) / z,
+    y: (y + 4) / z,
+    w: (c.width - 8) / z,
+    h: (Math.min(s.bottom, c.bottom, innerHeight) - s.top - y - 8) / z,
   };
 }
 
@@ -54,8 +56,10 @@ function focusOn(svg, target, point) {
     key = node === undefined ? "e" + target.dataset.e : "n" + node;
   if (focused?.svg === svg && focused.key === key) return;
   clearFocus();
-  focused = { svg, key };
-  const { edges, pos } = shown.get(svg),
+  focused = { svg, key, target, point };
+  // k: подписи сохраняют размер на экране при любом масштабе графа.
+  const { edges, pos, zoom, width, height } = shown.get(svg),
+    k = 1 / zoom,
     one = edges[target.dataset.e];
   const samePair = (t, x) =>
     t.sender_account === x.sender_account && t.receiver_account === x.receiver_account;
@@ -75,7 +79,8 @@ function focusOn(svg, target, point) {
 
   const layer = svgNode("g", { class: "sums" }),
     area = visibleArea(svg),
-    whole = { x: 4, y: 4, w: svg.width.baseVal.value - 8, h: svg.height.baseVal.value - 8 };
+    whole = { x: 4, y: 4, w: width - 8, h: height - 8 };
+  layer.style.setProperty("--u", k);
   svg.append(layer);
   // Занятые места: счета и их номера. Новые подписи добавляются сюда же и не перекрывают друг друга.
   const taken = [];
@@ -110,15 +115,15 @@ function focusOn(svg, target, point) {
       text = svgNode("text", {}, money(sumOf(p)) + (p.length > 1 ? ` (${p.length})` : ""));
     g.append(text);
     layer.append(g);
-    const lw = text.getComputedTextLength() + 16,
-      lh = 24,
+    const lw = text.getComputedTextLength() + 16 * k,
+      lh = 24 * k,
       [x, y, u, v] = line(p[0]);
     const back = p[0].receiver_account === node;
     let place;
     for (const bounds of [area, whole]) {
-      for (const dy of [0, -22, 22]) {
-        for (const k of [0.6, 0.5, 0.7, 0.4, 0.8, 0.3, 0.2]) {
-          const f = back ? 1 - k : k,
+      for (const dy of [0, -22 * k, 22 * k]) {
+        for (const part of [0.6, 0.5, 0.7, 0.4, 0.8, 0.3, 0.2]) {
+          const f = back ? 1 - part : part,
             b = { x: x + (u - x) * f - lw / 2, y: y + (v - y) * f - lh / 2 + dy, w: lw, h: lh };
           if (inside(b, bounds) && !taken.some((q) => overlap(b, q))) {
             place = b;
@@ -143,12 +148,12 @@ function focusOn(svg, target, point) {
         y: place.y,
         width: lw,
         height: lh,
-        rx: 12,
+        rx: 12 * k,
         stroke: p.some((t) => hl.has(t)) ? "#4da3ff" : color(worst),
       }),
     );
-    text.setAttribute("x", place.x + 8);
-    text.setAttribute("y", place.y + 17);
+    text.setAttribute("x", place.x + 8 * k);
+    text.setAttribute("y", place.y + 17 * k);
   }
   // Карточка: главное крупно, подробности строками ниже.
   const rows = one ? edgeRows(active.filter((t) => samePair(t, one))) : nodeRows(node, active.length);
@@ -156,8 +161,8 @@ function focusOn(svg, target, point) {
   const card = svgNode("g", { class: "sum-card" }),
     texts = rows.map(([text, cls]) => card.appendChild(svgNode("text", { class: cls || "" }, text)));
   layer.append(card);
-  const w = Math.max(...texts.map((t) => t.getComputedTextLength())) + 24,
-    h = rows.length * 20 + 16;
+  const w = Math.max(...texts.map((t) => t.getComputedTextLength())) + 24 * k,
+    h = (rows.length * 20 + 16) * k;
   const [cx, cy] = one ? point : pos.get(node);
   // Ищем ближайшее место, где карточка не закрывает счета, суммы и по возможности стрелки.
   const cover = (box) =>
@@ -171,16 +176,16 @@ function focusOn(svg, target, point) {
   const lim = (v, from, size, own) => Math.max(from, Math.min(v, from + size - own));
   let box,
     best = Infinity;
-  for (let dx = -w - 180; dx <= 180; dx += 20)
-    for (let dy = -h - 260; dy <= 260; dy += 14) {
+  for (let dx = -w - 180 * k; dx <= 180 * k; dx += 20 * k)
+    for (let dy = -h - 260 * k; dy <= 260 * k; dy += 14 * k) {
       const b = { x: lim(cx + dx, area.x, area.w, w), y: lim(cy + dy, area.y, area.h, h), w, h },
         cost = cover(b) + 3 * Math.hypot(b.x + w / 2 - cx, b.y + h / 2 - cy);
       if (cost < best) [box, best] = [b, cost];
     }
-  card.prepend(svgNode("rect", { x: box.x, y: box.y, width: w, height: h, rx: 8 }));
+  card.prepend(svgNode("rect", { x: box.x, y: box.y, width: w, height: h, rx: 8 * k }));
   texts.forEach((t, i) => {
-    t.setAttribute("x", box.x + 12);
-    t.setAttribute("y", box.y + 23 + i * 20);
+    t.setAttribute("x", box.x + 12 * k);
+    t.setAttribute("y", box.y + (23 + i * 20) * k);
   });
 
   layer.dataset.missed = missed;
@@ -214,19 +219,44 @@ function nodeRows(a, drawn) {
   ];
 }
 
+// Возвращает подсветку к нажатой стрелке или убирает её совсем.
+function unfocus() {
+  if (pinned && !pinned.svg.isConnected) pinned = null;
+  if (!pinned) return clearFocus();
+  focusOn(pinned.svg, pinned.target, pinned.point);
+}
+// Наведение работает только на счетах. Стрелка на наведение не реагирует: её суммы открывает нажатие.
 document.addEventListener("pointerover", (e) => {
   touch = e.pointerType === "touch";
   if (moving) return;
-  const target = e.target.closest?.("svg [data-n], svg [data-e]"),
+  const target = e.target.closest?.("svg [data-n]"),
     svg = target?.ownerSVGElement;
-  if (!svg || !shown.has(svg)) return clearFocus();
-  const before = focused?.key,
-    r = svg.getBoundingClientRect();
-  focusOn(svg, target, [e.clientX - r.left, e.clientY - r.top]);
+  if (!svg || !shown.has(svg)) return unfocus();
+  const before = focused?.key;
+  focusOn(svg, target);
   freshTap = touch && focused.key !== before;
 });
 document.addEventListener("pointerout", (e) => {
-  if (e.pointerType !== "touch" && !e.relatedTarget) clearFocus(); // указатель ушёл за пределы страницы
+  if (e.pointerType !== "touch" && !e.relatedTarget) unfocus(); // указатель ушёл за пределы страницы
+});
+// Нажатие на стрелку показывает её суммы, повторное нажатие, нажатие мимо или Esc убирает.
+document.addEventListener("click", (e) => {
+  const svg = e.target.closest?.("#g, #gv")?.querySelector("svg");
+  if (!svg || moving || e.target.closest("[data-n]")) return;
+  const target = e.target.closest("[data-e]"),
+    same = target && pinned?.target === target;
+  pinned = null;
+  if (!target || same) return clearFocus();
+  const r = svg.getBoundingClientRect(),
+    z = shown.get(svg).zoom;
+  focusOn(svg, target, [(e.clientX - r.left) / z, (e.clientY - r.top) / z]);
+  pinned = focused;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !pinned) return;
+  if (pinned.svg.closest("dialog")) e.preventDefault(); // первый Esc снимает стрелку, второй закрывает окно
+  pinned = null;
+  clearFocus();
 });
 
 // Одно нажатие на счёт открывает профиль, двойное переводит граф к этому счёту.
@@ -268,6 +298,7 @@ function goToAccount(a, svg, back) {
     return r && [r.left + r.width / 2, r.top + r.height / 2];
   };
   const swap = (start) => {
+    pinned = null;
     clearFocus();
     $("ac").value = a;
     $("gs").value = "";
@@ -301,6 +332,7 @@ function goToAccount(a, svg, back) {
     return;
   }
   // Прежний граф гаснет, на экране остаётся только выбранный счёт.
+  pinned = null;
   clearFocus();
   moving = true;
   svg.querySelectorAll("g, [data-n]").forEach((x) => {
