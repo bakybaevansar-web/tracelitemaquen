@@ -113,7 +113,7 @@ function startMoments() {
     if (i < high.length) return void setTimeout(step, 0);
     const early = high.filter((t) => moments.get(t) >= 70),
       late = high.length - early.length;
-    box.innerHTML = `${head}<p class="big num">${money(sumOf(early))}</p><p class="soft">${early.length} из ${high.length} операций получили бы высокий риск уже в момент платежа${late ? `. Ещё ${late} ${plural(late, "проявилась", "проявились", "проявились")} позже, когда сложилась схема` : ""}</p>`;
+    box.innerHTML = `${head}<p class="big num">${money(sumOf(early))}</p><p class="soft">${early.length} из ${high.length} ${plural(high.length, "операции", "операций", "операций")} ${plural(early.length, "получила", "получили", "получили")} бы высокий риск уже в момент платежа${late ? `. Ещё ${late} ${plural(late, "проявилась", "проявились", "проявились")} позже, когда сложилась схема` : ""}</p>`;
     countUp(box);
   };
   setTimeout(step, 60);

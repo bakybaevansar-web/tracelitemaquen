@@ -1,0 +1,20 @@
+# При каждом изменении: автотесты на трёх версиях Node.js и сверка results.csv с расчётом.
+name: Проверка
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run build
+      - name: results.csv совпадает с расчётом
+        run: git diff --exit-code results.csv js/demo-data.js

@@ -124,6 +124,15 @@ small {
   margin-top: 72px;
 }
 
+/* Заголовок только для экранного чтеца. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Шапка */
 .top {
   display: flex;
@@ -179,6 +188,14 @@ button,
   padding: 8px 14px;
   min-height: var(--control);
   max-width: 100%;
+}
+select {
+  appearance: none;
+  padding-right: 38px;
+  background: var(--panel)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a3adcd' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  text-overflow: ellipsis;
 }
 input::placeholder,
 textarea::placeholder {

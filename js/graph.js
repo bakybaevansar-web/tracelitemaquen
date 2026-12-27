@@ -75,7 +75,7 @@ function draw(el, edges, sel) {
     [...pos]
       .map(
         ([a, [x, y]]) =>
-          `<circle data-n="${esc(a)}" tabindex="${a === root ? 0 : -1}" role="button" aria-label="Счёт ${esc(a)}, риск ${acc.get(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" ${ring ? outside(x, y, 24) : `x="${x + 16}" y="${y + 4}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
+          `<circle data-n="${esc(a)}" tabindex="${a === root ? 0 : -1}" role="button" aria-label="Счёт ${esc(a)}, риск ${acc.get(a)}" cx="${x}" cy="${y}" r="${a === sel ? 14 : 8}" fill="${color(acc.get(a))}"${a === sel ? ' stroke="currentColor" stroke-width="3"' : ""}/><text data-n="${esc(a)}" ${ring ? outside(x, y, 24) : `x="${x + (a === sel ? 22 : 16)}" y="${y + 5}"`} style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:${a === sel ? 700 : 400}">${esc(a)}</text>`,
       )
       .join("") +
     "</svg>";

@@ -1,5 +1,6 @@
 // Простой PDF без библиотек: страницы рисуются на canvas и вкладываются в файл как картинки.
-// Так русский текст выглядит одинаково на любом устройстве и не нужно подключать шрифты.
+// Так русский текст выглядит одинаково на любом устройстве. Поверх картинки лежит невидимый текст,
+// поэтому в отчёте работают поиск и копирование номеров счетов.
 const PDF_W = 794,
   PDF_H = 1123, // A4 при 96 точках на дюйм
   PDF_M = 48,
@@ -8,6 +9,12 @@ const INK = "#16202a",
   MUTED = "#5b6875",
   RULE = "#d5dce3",
   SOFT_BG = "#f3f6f9";
+
+// Шрифт из одного пустого знака: невидимому тексту не нужны рисунки букв, только место.
+const BLANK_FONT =
+  "AAEAAAAIAIAAAwAAY21hcAAMAEYAAAEMAAAALGdseWYAAAAAAAABPAAAAAFoZWFkXxZA4AAAAIwAAAA2aGhlYQMiAS4AAADEAAAAJGhtdHgB9AAAAAABCAAAAARsb2NhAAAAAAAAATgAAAAEbWF4cAACAAIAAADoAAAAIHBvc3QAAwAAAAABQAAAACAAAQAAAAEAAJrUvGdfDzz1AAMD6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAgAAAAAAAAABAAADIP84AAAB9AAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQABAAAAAQAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAfQAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAGAAAAAIAAgAAAAD//wAA//8AAQAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+const hex16 = (text) =>
+  Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(16).padStart(4, "0")).join("");
 
 class PdfDoc {
   constructor(footer) {
@@ -23,6 +30,7 @@ class PdfDoc {
     this.c = this.canvas.getContext("2d");
     this.c.scale(PDF_SCALE, PDF_SCALE);
     this.c.textBaseline = "top";
+    this.marks = []; // надписи страницы для невидимого текста
     this.rect(0, 0, PDF_W, PDF_H, "#fff");
     this.y = PDF_M;
   }
@@ -32,7 +40,7 @@ class PdfDoc {
     this.rect(PDF_M, PDF_H - 40, PDF_W - 2 * PDF_M, 1, RULE);
     this.write(this.footer, PDF_M, PDF_H - 32, { size: 10, color: MUTED });
     this.write(`Страница ${n}`, PDF_W - PDF_M, PDF_H - 32, { size: 10, color: MUTED, align: "right" });
-    this.pages.push(this.canvas.toDataURL("image/jpeg", 0.92));
+    this.pages.push({ url: this.canvas.toDataURL("image/jpeg", 0.92), marks: this.marks });
     this.canvas = null;
   }
   // Начинает новую страницу, если блок высотой h не помещается.
@@ -53,6 +61,8 @@ class PdfDoc {
     this.c.fillStyle = color;
     this.c.textAlign = align;
     this.c.fillText(text, x, y);
+    const w = this.c.measureText(text).width;
+    if (w) this.marks.push({ text: String(text), x: align === "right" ? x - w : x, y, size, w });
   }
   // Разбивает текст на строки по ширине; слишком длинное слово режется по буквам.
   lines(text, width, size = 12, bold = false) {
@@ -150,18 +160,52 @@ class PdfDoc {
       body.forEach(push);
       push("\nendobj\n");
     };
+    const bytes = (base64) => Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0)),
+      stream = (id, dict, body) =>
+        object(id, `<< ${dict} /Length ${body.length} >>\nstream\n`, body, "\nendstream");
     push("%PDF-1.4\n");
     const count = this.pages.length,
-      kids = this.pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
-    object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+      first = 9, // номер первой страницы: до неё идут каталог и шрифт
+      kids = this.pages.map((_, i) => `${first + i * 3} 0 R`).join(" ");
+    object(1, "<< /Type /Catalog /Pages 2 0 R /Lang (ru) >>");
     object(2, `<< /Type /Pages /Count ${count} /Kids [${kids}] >>`);
-    this.pages.forEach((url, i) => {
-      const id = 3 + i * 3,
-        jpg = Uint8Array.from(atob(url.split(",")[1]), (ch) => ch.charCodeAt(0)),
-        draw = "q 595 0 0 842 0 0 cm /P Do Q";
+    object(
+      3,
+      "<< /Type /Font /Subtype /Type0 /BaseFont /Blank /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 8 0 R >>",
+    );
+    object(
+      4,
+      "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Blank /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 /FontDescriptor 5 0 R /CIDToGIDMap 7 0 R >>",
+    );
+    object(
+      5,
+      "<< /Type /FontDescriptor /FontName /Blank /Flags 4 /FontBBox [0 -200 500 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 6 0 R >>",
+    );
+    const blank = bytes(BLANK_FONT);
+    stream(6, `/Length1 ${blank.length}`, blank);
+    // Все 65 536 кодов ведут к одному пустому знаку: 1024 повтора по 128 нулей.
+    stream(
+      7,
+      "/Filter /RunLengthDecode",
+      Uint8Array.from({ length: 2049 }, (_, i) => (i === 2048 ? 128 : i % 2 ? 0 : 129)),
+    );
+    stream(
+      8,
+      "",
+      "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Blank def /CMapType 2 def\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n1 beginbfrange <0000> <FFFF> <0000> endbfrange\nendcmap CMapName currentdict /CMap defineresource pop end end",
+    );
+    const k = 595 / PDF_W;
+    this.pages.forEach(({ url, marks }, i) => {
+      const id = first + i * 3,
+        jpg = bytes(url.split(",")[1]);
+      const layer = marks.map(({ text, x, y, size: px, w }) => {
+        const wide = (100 * w) / (text.length * px * 0.5); // растягиваем строку до ширины на картинке
+        return `/F ${(px * k).toFixed(2)} Tf ${wide.toFixed(2)} Tz 1 0 0 1 ${(x * k).toFixed(2)} ${(842 - (y + px * 0.8) * k).toFixed(2)} Tm <${hex16(text)}> Tj`;
+      });
+      const draw = `q 595 0 0 842 0 0 cm /P Do Q\nBT 3 Tr\n${layer.join("\n")}\nET`;
       object(
         id,
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /P ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /P ${id + 1} 0 R >> /Font << /F 3 0 R >> >> /Contents ${id + 2} 0 R >>`,
       );
       object(
         id + 1,
