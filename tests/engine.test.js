@@ -86,9 +86,9 @@ test("группы связанных счетов", () => {
     [8, 7, 6, 5, 5, 5, 3],
   );
   assert.equal(big[0].scheme, "Сбор средств на ACC0950");
-  assert.equal(big[6].scheme, "Круг через ACC0071");
-  assert.equal(big.filter((g) => g.kind === "Цепочка").length, 3);
-  assert.ok(big.some((g) => g.scheme === "Цепочка от ACC0010"));
+  assert.equal(big[6].scheme, "Круговое движение средств через ACC0071");
+  assert.equal(big.filter((g) => g.kind === "Цепочка посредников").length, 3);
+  assert.ok(big.some((g) => g.scheme === "Цепочка посредников от ACC0010"));
   assert.deepEqual(groups([]), []);
 });
 
@@ -107,9 +107,15 @@ test("смена города: время в пути, написание и с�
     score(parse(`${head}\nA,${t1},S,X,100,web,${c1},500\nB,${t2},S,Y,100,web,${c2},500`))[1].hits.city_jump ||
     "";
   const day = "2026-11-01 ";
-  assert.match(pair("Астана", day + "10:00:00", "Алматы", day + "10:00:00"), /так быстро не доехать/);
-  assert.match(pair("Актобе", day + "10:00:00", "Алматы", day + "12:05:00"), /так быстро не доехать/);
-  assert.match(pair("Алматы", day + "10:00:00", "London", day + "13:00:00"), /другая страна: Великобритания/);
+  assert.match(
+    pair("Астана", day + "10:00:00", "Алматы", day + "10:00:00"),
+    /преодолеть расстояние невозможно/,
+  );
+  assert.match(
+    pair("Актобе", day + "10:00:00", "Алматы", day + "12:05:00"),
+    /преодолеть расстояние невозможно/,
+  );
+  assert.match(pair("Алматы", day + "10:00:00", "London", day + "13:00:00"), /смена страны: Великобритания/);
   assert.match(pair("Город1", day + "10:00:00", "Город2", day + "11:00:00"), /Смена города/);
   assert.equal(pair("Астана", day + "10:00:00", "Алматы", day + "14:00:00"), "");
   assert.equal(pair("г. Алматы", day + "10:00:00", "almaty", day + "10:01:00"), "");

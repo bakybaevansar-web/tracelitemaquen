@@ -116,8 +116,8 @@ function impossibleTrip(prev, t) {
   if (a && b) {
     const km = distanceKm(a, b);
     if (a === b || km < NEAR_KM || hours >= travelHours(km)) return "";
-    const abroad = a.country !== b.country ? `, другая страна: ${b.country}` : "";
-    return `Смена города: ${a.name} → ${b.name} ${spent}, это ${Math.round(km / 10) * 10} км, так быстро не доехать${abroad}`;
+    const abroad = a.country !== b.country ? `, смена страны: ${b.country}` : "";
+    return `Смена города: ${a.name} → ${b.name} ${spent}, это ${Math.round(km / 10) * 10} км, за это время преодолеть расстояние невозможно${abroad}`;
   }
   return hours < UNKNOWN_CITY_HOURS ? `Смена города: ${prev.city} → ${t.city} ${spent}` : "";
 }

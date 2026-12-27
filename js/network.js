@@ -110,12 +110,13 @@ function schemeName(list, center) {
   const received = new Set(list.map((t) => t.receiver_account));
   const source = list.find((t) => !received.has(t.sender_account))?.sender_account || center;
   const found = [
-    has("cycle") && ["Круг", `через ${center}`],
+    has("cycle") && ["Круговое движение средств", `через ${center}`],
     has("fan_in") && ["Сбор средств", `на ${center}`],
     has("fan_out") && ["Веерная рассылка", `с ${center}`],
     has("split_out") && ["Транзит по частям", `через ${center}`],
-    !has("cycle") && has("transit_out") && ["Цепочка", `от ${source}`],
+    !has("cycle") && has("transit_out") && ["Цепочка посредников", `от ${source}`],
   ].filter(Boolean);
-  if (!found.length) return { kind: "Связаны", scheme: `Связанные переводы, главный счёт ${center}` };
+  if (!found.length)
+    return { kind: "Связанные переводы", scheme: `Связанные переводы, главный счёт ${center}` };
   return { kind: found.map((f) => f[0]).join(" + "), scheme: found.map((f) => f.join(" ")).join(" + ") };
 }

@@ -5,36 +5,36 @@
 <meta name="claude:search" content="TRACE Lite is a prototype that flags suspicious bank transactions in fictional data. It shows risk scores with reasons, an account graph and mule chains.">
 <link rel="stylesheet" href="css/style.css">
 <h1>Операции, требующие проверки</h1>
-<p class="lead">Помощник аналитика. Оценка риска не является выводом о нарушении: решение принимает человек. Данные вымышленные.</p>
-<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Скор каждой операции из файла, для жюри">Скачать results.csv</button> <span class="hint" id="fn">Сейчас открыт демо-файл. Ваш файл не покидает браузер.</span></div>
+<p class="lead">Инструмент поддержки аналитика. Оценка риска не является выводом о нарушении, решение принимает аналитик. Данные вымышленные.</p>
+<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <span class="hint" id="fn">Открыт демонстрационный файл. Данные обрабатываются локально, в браузере.</span></div>
 <p id="err" role="alert"></p>
 <div id="sum" role="status"></div>
-<h2>Риски <button class="help" data-help aria-label="Как считается риск" title="Как считается риск">?</button></h2>
-<div class="bar"><select id="lv" aria-label="Что показать"><option value="">Все операции</option><option value="risk">По риску</option><option value="scheme">По схемам</option><option value="check">По проверке</option></select> <select id="sc" aria-label="Уточнить выбор" hidden></select> <select id="so" aria-label="Сортировка"><option value="score">Сначала рискованные</option><option value="amount">Сначала крупные</option></select> <input id="q" placeholder="Счёт, ID или город" aria-label="Поиск по операциям"></div>
-<p class="hint">Один щелчок по операции показывает причины, двойной открывает граф связей и посредников. Метка схемы показывает всю группу связанных счетов.</p>
+<h2>Риски <button class="help" data-help aria-label="Методика оценки риска" title="Методика оценки риска">?</button></h2>
+<div class="bar"><select id="lv" aria-label="Что показать"><option value="">Все операции</option><option value="risk">По риску</option><option value="scheme">По схемам</option><option value="check">По проверке</option></select> <select id="sc" aria-label="Уточнить выбор" hidden></select> <select id="so" aria-label="Сортировка"><option value="score">По убыванию риска</option><option value="amount">По убыванию суммы</option></select> <input id="q" placeholder="Счёт, ID или город" aria-label="Поиск по операциям"></div>
+<p class="hint">Щелчок по операции открывает основания оценки, двойной щелчок: граф связей. Метка схемы открывает группу связанных счетов.</p>
 <div class="s"><table id="tb" class="ops"></table></div>
 <p id="none" class="hint" hidden>Таких операций нет.</p>
 <h2 id="gr">Граф связей</h2>
 <div class="bar"><input id="gs" type="search" placeholder="Поиск: счёт или ID операции" aria-label="Поиск по графу"> <select id="ac" aria-label="Счёт"></select> <select id="st" aria-label="Шагов"><option value="1">1 шаг</option><option value="2">2 шага</option></select> <button data-report>Скачать отчёт по счёту</button></div>
 <p id="gm" role="status"></p>
-<div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Читайте сверху вниз: сверху те, кто переводил, в центре выбранный счёт (крупный круг), снизу получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы увидеть, от кого он получил деньги и кому отправил.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
+<div id="why"></div><details class="hint"><summary>Как читать граф</summary><div>Граф читается сверху вниз: отправители, выбранный счёт (крупный круг), получатели.</div><div><b>Нажмите на счёт в графе</b>, чтобы открыть его профиль с поступлениями и списаниями.</div><div>Красный: высокий риск, оранжевый: средний, серый: низкий. Синие стрелки: выбранная операция и её цепочка посредников.</div></details><div class="s" id="g" style="max-height:640px"></div>
 <details><summary>История переводов счёта</summary><div id="gi"></div></details>
 <details open><summary><h2>Цепочки посредников</h2></summary><select id="ch" aria-label="Цепочка"></select><div class="s" id="cg"></div><div class="s"><table id="ct" class="ops"></table></div></details>
-<details id="limits" class="section"><summary><h2>Где система может ошибаться</h2></summary>
-<p class="lead">Высокий скор означает «посмотрите внимательнее», а не «мошенник». Вот когда честный человек может попасть в список, а нарушитель нет.</p>
+<details id="limits" class="section"><summary><h2>Ограничения системы</h2></summary>
+<p class="lead">Высокая оценка указывает на необходимость проверки и не подтверждает нарушение. Ниже приведены случаи, в которых оценка может быть ошибочной.</p>
 <div class="cards">
-<div class="card"><b>Покупка машины или квартиры</b><br>Разовый крупный перевод выглядит как «очень крупная сумма». Проверьте назначение платежа.</div>
-<div class="card"><b>Магазин или сбор на подарок</b><br>Много переводов от разных людей похожи на «сбор средств». Проверьте, связаны ли отправители.</div>
-<div class="card"><b>Зарплата сотрудникам</b><br>Переводы многим людям подряд похожи на «веерную рассылку». Проверьте, повторяются ли они каждый месяц.</div>
-<div class="card"><b>Поездка или VPN</b><br>Город операции меняется, хотя платит тот же человек. Поэтому один этот признак высокий риск не даёт.</div>
-<div class="card"><b>Медленные и мелкие схемы</b><br>Если деньги пересылают несколько дней или маленькими суммами, система может их пропустить.</div>
+<div class="card"><b>Покупка машины или квартиры</b><br>Разовый крупный перевод соответствует признаку «Очень крупная сумма». Следует уточнить назначение платежа.</div>
+<div class="card"><b>Торговая организация</b><br>Поступления от многих покупателей соответствуют признаку «Сбор средств». Следует установить вид деятельности.</div>
+<div class="card"><b>Выплата заработной платы</b><br>Переводы нескольким получателям соответствуют признаку «Веерная рассылка». Следует проверить их регулярность.</div>
+<div class="card"><b>Поездка или VPN</b><br>Город операции меняется без смены владельца. Поэтому данный признак отдельно не приводит к высокой оценке.</div>
+<div class="card"><b>Длительные схемы и малые суммы</b><br>Переводы, распределённые на несколько дней или выполненные малыми суммами, могут остаться невыявленными.</div>
 </div>
 </details>
-<dialog id="dg" style="max-width:min(560px,90vw);background:var(--bg);color:var(--fg)"><h3 id="dh"></h3><p id="dt" style="white-space:pre-wrap"></p><p>Черновик для аналитика: проверьте факты, решение принимает человек.</p><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
+<dialog id="dg" style="max-width:min(560px,90vw);background:var(--bg);color:var(--fg)"><h3 id="dh"></h3><p id="dt" style="white-space:pre-wrap"></p><p>Черновик для аналитика. Факты подлежат проверке, решение принимает аналитик.</p><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
 <dialog id="gd" style="max-width:95vw;max-height:90vh;background:var(--bg);color:var(--fg)"><h3 id="gh"></h3><div class="s" id="gv" style="max-height:65vh"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
 <dialog id="nd" style="max-width:min(820px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="ni"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
 <dialog id="hd" style="max-width:min(760px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="hi"></div><button onclick="this.closest('dialog').close()">Закрыть</button></dialog>
-<dialog id="rd" style="max-width:min(460px,92vw);background:var(--bg);color:var(--fg)"><h3 id="rh"></h3><div class="choice"><button data-rep="pdf"><b>PDF</b><br>Полный отчёт: причины, схемы, граф, связи и операции</button><button data-rep="csv"><b>CSV</b><br>Для Excel: таблица всех операций счёта</button></div><p id="rs" class="hint" role="status"></p><button onclick="this.closest('dialog').close()">Отмена</button></dialog>
+<dialog id="rd" style="max-width:min(460px,92vw);background:var(--bg);color:var(--fg)"><h3 id="rh"></h3><div class="choice"><button data-rep="pdf"><b>PDF</b><br>Полный отчёт: основания, схемы, граф, контрагенты и операции</button><button data-rep="csv"><b>CSV</b><br>Для Excel: таблица всех операций счёта</button></div><p id="rs" class="hint" role="status"></p><button onclick="this.closest('dialog').close()">Отмена</button></dialog>
 <script src="js/config.js"></script>
 <script src="js/cities.js"></script>
 <script src="js/csv.js"></script>
