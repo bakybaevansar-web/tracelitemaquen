@@ -10,7 +10,7 @@
 <main>
 <h1>Операции, требующие проверки</h1>
 <p class="lead">TRACE Lite, помощник аналитика. Оценка риска не является выводом о нарушении, решение принимает аналитик. Данные вымышленные.</p>
-<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv,.txt" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <span class="hint" id="fn">Открыт демонстрационный файл. Данные обрабатываются локально, в браузере.</span></div>
+<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv,.txt" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <button id="tourOpen" class="quiet" title="Короткий показ всех разделов, 8 шагов">Инструкция</button> <span class="hint" id="fn">Открыт демонстрационный файл. Данные обрабатываются локально, в браузере.</span></div>
 <p id="err" role="alert"></p>
 <div id="sum"></div>
 <h2>Риски <button class="help" data-help aria-label="Методика оценки риска" title="Методика оценки риска">?</button></h2>
@@ -37,11 +37,12 @@
 </div>
 </details>
 </main>
-<dialog id="dg" aria-labelledby="dh"><h3 id="dh"></h3><div id="da" role="log" aria-live="polite" aria-label="Ответы ассистента" tabindex="0"></div><div id="ds" class="topics" role="group" aria-label="Готовые вопросы"></div><form id="df" class="bar"><input id="dq" autocomplete="off" maxlength="200" placeholder="Например: куда переведены средства?" aria-label="Вопрос ассистенту"> <button class="primary">Спросить</button> <button type="button" data-close>Закрыть</button></form><p class="hint">Ответы составлены алгоритмом по данным файла, без языковой модели. Решение принимает аналитик.</p></dialog>
+<dialog id="dg" aria-labelledby="dh"><h3 id="dh"></h3><div id="da" role="log" aria-live="polite" aria-label="Ответы ассистента" tabindex="0"></div><div id="ds" class="topics" role="group" aria-label="Готовые вопросы"></div><form id="df" class="bar"><input id="dq" autocomplete="off" maxlength="200" placeholder="Например: куда переведены средства?" aria-label="Вопрос ассистенту"> <button class="primary">Спросить</button> <button type="button" data-close>Закрыть</button></form><p class="hint">Черновик для аналитика: ответы составлены алгоритмом по данным файла, без языковой модели. Решение принимает аналитик.</p></dialog>
 <dialog id="gd" aria-labelledby="gh" style="max-width:95vw;max-height:90vh;background:var(--bg);color:var(--fg)"><h3 id="gh"></h3><div class="s" id="gv" style="max-height:65vh"></div><p class="hint" id="gvl" hidden></p><button data-close>Закрыть</button></dialog>
 <dialog id="nd" aria-label="Профиль счёта" style="max-width:min(820px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="ni"></div><button data-close>Закрыть</button></dialog>
 <dialog id="hd" aria-label="Методика оценки риска" style="max-width:min(760px,92vw);max-height:85vh;background:var(--bg);color:var(--fg)"><div id="hi"></div><button data-close>Закрыть</button></dialog>
 <dialog id="rd" aria-labelledby="rh" style="max-width:min(460px,92vw);background:var(--bg);color:var(--fg)"><h3 id="rh"></h3><div class="choice"><button data-rep="pdf"><b>PDF</b><br>Полный отчёт: основания, схемы, граф, контрагенты и операции</button><button data-rep="csv"><b>CSV</b><br>Для Excel: таблица всех операций счёта</button></div><p id="rs" class="hint" role="status"></p><button data-close>Отмена</button></dialog>
+<dialog id="tour" aria-labelledby="tourTitle"><div id="tourHole"></div><div id="tourTap" hidden></div><div id="tourCard"><small id="tourCount"></small><h3 id="tourTitle"></h3><div id="tourText"></div><div class="bar"><button id="tourGo" class="primary">Далее</button> <button id="tourBack">Назад</button> <button class="quiet" data-close>Закрыть</button></div></div></dialog>
 <script src="js/config.js"></script>
 <script src="js/format.js"></script>
 <script src="js/cities.js"></script>
@@ -65,3 +66,4 @@
 <script src="js/groups.js"></script>
 <script src="js/table.js"></script>
 <script src="js/app.js"></script>
+<script src="js/tour.js"></script>

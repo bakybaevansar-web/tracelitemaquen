@@ -18,7 +18,7 @@ function scoreBreakdown(t) {
     : "";
   const cap = capText(t) && `, ${t.score < 100 ? "но " : ""}${capText(t)}`;
   const total = keys.length > 1 ? `${keys.map((k) => W[k]).join(" + ")} = ${sum}` : `${sum}`;
-  return `<ul class="why">${top.map(item).join("")}${more}</ul><p class="hint">Оценка ${t.score}: ${total}${cap}.</p>${known}`;
+  return `<ul class="why">${top.map(item).join("")}${more}</ul><p class="hint">Оценка ${t.score}, ${level(t.score)} риск: ${total}${cap}.</p>${known}`;
 }
 
 // Второе мнение ML-модели одной строкой под разбором оценки.

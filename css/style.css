@@ -1088,3 +1088,89 @@ textarea {
 #limits .cards {
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
 }
+
+/* Инструкция: затемнение с окном вокруг нужного места и карточка с подсказкой. */
+#tour {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  overflow: hidden;
+  transform: none;
+  transition: none;
+}
+#tour::backdrop {
+  background: none;
+}
+#tourHole {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px var(--blue),
+    0 0 0 200vmax #000a;
+}
+#tourCard {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #000a;
+}
+#tourCard h3 {
+  margin: 0 0 8px;
+}
+#tourCard p,
+#tourCard ul {
+  margin: 0 0 8px;
+}
+#tourCard ul {
+  padding-left: 20px;
+}
+#tourCard > .bar {
+  margin: 16px 0 0;
+}
+#tourTap {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  animation: tour-tap 0.4s ease-out 2;
+}
+#tourTap[hidden] {
+  display: none;
+}
+@keyframes tour-tap {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+/* На телефоне кнопки подсказки остаются в одной строке. */
+#tourCard > .bar {
+  flex-wrap: nowrap;
+}
+#tourCard > .bar > button {
+  width: auto;
+  flex: 0 1 auto;
+}

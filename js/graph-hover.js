@@ -314,7 +314,7 @@ document.addEventListener("click", (e) => {
 function goToAccount(a, svg, back) {
   const from = $("ac").value,
     dialog = svg?.closest("dialog");
-  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  document.querySelectorAll("dialog[open]:not(#tour)").forEach((d) => d.close());
   if (!$("gm").querySelector("[data-back]")) trail = back ? trail : [];
   if (a !== from && !back) trail.push(from);
   const say = () => {
