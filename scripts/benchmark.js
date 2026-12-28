@@ -179,7 +179,7 @@ module.exports = { benchmark, makeFile };
 
 if (require.main === module) {
   const b = benchmark(40, 101); // файлы, по которым правила не настраивались
-  const pct = (v) => (100 * v).toFixed(1) + "%";
+  const pct = (v) => (Math.floor(1000 * v) / 10).toFixed(1) + "%";
   console.log("40 случайных файлов с известными ответами:");
   for (const [label, s] of b.stats)
     console.log(

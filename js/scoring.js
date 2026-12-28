@@ -121,6 +121,47 @@ function markStructured(out) {
     });
   }
 }
+// Крупная сумма по частям: вместе переводы за сутки были бы отмечены как очень крупная сумма.
+// Требование «каждый в 2 раза выше обычного» не даёт сработать на рядовых платежах организации.
+function markSplitSum(out) {
+  for (const g of out.values()) {
+    const part = g.filter(
+      (t) => t.amount >= SMALL_MIN && t.amount < HUGE_MIN && !t.known && t.amount >= 2 * t.usual,
+    );
+    part.forEach((t, i) => {
+      const w = part.slice(firstAt(part, t.time - DAY), i + 1),
+        sum = w.reduce((s, x) => s + x.amount, 0),
+        usual = Math.max(...w.map((x) => x.usual));
+      if (w.length < 5 || sum < STRUCT_MIN || sum < HUGE_RATIO * usual) return;
+      for (const x of w) {
+        x.hits.split_sum = `Крупная сумма по частям: переводов за сутки ${w.length}, всего ${Math.round(sum).toLocaleString("ru-RU")} ₸, в ${times(Math.floor(sum / usual))} выше обычной`;
+        delete x.hits.structured; // один факт не считаем дважды
+      }
+    });
+  }
+}
+// Транзит по частям с паузами: поступление от нового отправителя за сутки ушло тремя и более переводами.
+function markSlowSplit(out, inc, pairs) {
+  for (const [a, sent] of out)
+    for (const x of inc.get(a) || []) {
+      if (x.amount < HUGE_MIN || earlierCount(pairs, x)) continue;
+      const w = [];
+      let sum = 0;
+      for (const t of between(sent, x.time + 1, x.time + DAY)) {
+        if (t.amount < 2e4) continue;
+        if (sum + t.amount > SHARE_MAX * x.amount) break;
+        w.push(t);
+        sum += t.amount;
+      }
+      if (w.length < 3 || sum < 0.8 * x.amount) continue;
+      // Части схемы близки по размеру, а обычные траты после зарплаты сильно различаются.
+      const sums = w.map((t) => t.amount);
+      if (Math.max(...sums) > 2 * Math.min(...sums)) continue;
+      for (const t of [x, ...w])
+        if (!t.hits.split_in && !t.hits.split_out)
+          t.hits.slow_split = `Транзит по частям с паузами: поступление ${Math.round(x.amount).toLocaleString("ru-RU")} ₸ за сутки списано переводами: ${w.length}`;
+    }
+}
 // Пути средств: следующий перевод получателя на сопоставимую сумму не позже чем через window.
 // Из нескольких вариантов берём тот, что даёт самый длинный путь.
 function moneyPaths(tx, window) {
@@ -196,6 +237,7 @@ function score(tx) {
   }
   markLarge(tx, out, inc, pairs);
   markStructured(out);
+  markSplitSum(out);
   for (const g of out.values()) {
     // Сколько раз счёт платил из каждой страны.
     const countries = new Map();
@@ -285,6 +327,7 @@ function score(tx) {
             "Транзит по частям: получатель перевёл средства далее с разделением или объединением сумм";
     }
   }
+  markSlowSplit(out, inc, pairs);
   for (const t of tx) {
     if (t.hits.fan_in) delete t.hits.fan_in_few; // один факт не считаем дважды
     if (t.hits.transit_in || t.hits.transit_out) delete t.hits.slow_chain;

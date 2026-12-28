@@ -98,7 +98,7 @@ function schemeName(list, center) {
     has("fan_out") && ["Веерная рассылка", `с ${center}`],
     has("split_out") && ["Транзит по частям", `через ${center}`],
     !has("cycle") && (has("transit_out") || has("slow_chain")) && ["Цепочка посредников", `от ${source}`],
-    !has("fan_out") && has("structured") && ["Дробление суммы", `со счёта ${center}`],
+    !has("fan_out") && (has("structured") || has("split_sum")) && ["Дробление суммы", `со счёта ${center}`],
   ].filter(Boolean);
   if (!found.length)
     return { kind: "Связанные переводы", scheme: `Связанные переводы, главный счёт ${center}` };

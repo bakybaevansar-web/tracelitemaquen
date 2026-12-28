@@ -255,7 +255,7 @@ test("30 000 операций с крупным магазином считаю�
 
 test("новые данные: 40 случайных файлов с известными ответами", () => {
   const b = benchmark(40, 101),
-    text = (v) => (100 * v).toFixed(1).replace(".", ",");
+    text = (v) => (Math.floor(1000 * v) / 10).toFixed(1).replace(".", ",");
   assert.ok(b.recall >= 0.97 && b.precision >= 0.85);
   assert.deepEqual(
     { recall: text(b.recall), precision: text(b.precision) },

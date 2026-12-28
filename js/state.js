@@ -50,7 +50,7 @@ function role(a) {
     if (t.sender_account !== a) continue;
     if (t.hits.split_out) r.add("транзит по частям");
     if (t.hits.fan_out) r.add("веерная рассылка");
-    if (t.hits.structured && !t.hits.fan_out) r.add("дробление суммы");
+    if ((t.hits.structured || t.hits.split_sum) && !t.hits.fan_out) r.add("дробление суммы");
     if (t.hits.cycle) r.add("участник кругового движения средств");
   }
   return [...r].join(", ") || "не определена";
