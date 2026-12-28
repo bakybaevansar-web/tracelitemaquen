@@ -1083,3 +1083,8 @@ textarea {
     transition: none !important;
   }
 }
+
+/* Шесть карточек ограничений стоят ровными рядами: 3, 2 или 1 в строке. */
+#limits .cards {
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
