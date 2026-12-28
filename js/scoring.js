@@ -123,31 +123,39 @@ function markStructured(out) {
 }
 // Крупная сумма по частям: вместе переводы за сутки были бы отмечены как очень крупная сумма.
 // Требование «каждый в 2 раза выше обычного» не даёт сработать на рядовых платежах организации.
+// Пять близких переводов одному получателю за сутки отмечаются и без него: делить такой платёж незачем.
+const closeSums = (w) => Math.max(...w.map((t) => t.amount)) <= 1.5 * Math.min(...w.map((t) => t.amount));
 function markSplitSum(out) {
-  for (const g of out.values()) {
-    const part = g.filter(
-      (t) => t.amount >= SMALL_MIN && t.amount < HUGE_MIN && !t.known && t.amount >= 2 * t.usual,
-    );
+  const check = (part, enough) =>
     part.forEach((t, i) => {
-      const w = part.slice(firstAt(part, t.time - DAY), i + 1),
-        sum = w.reduce((s, x) => s + x.amount, 0),
+      const w = part.slice(firstAt(part, t.time - DAY), i + 1);
+      if (w.length < 5) return;
+      const sum = w.reduce((s, x) => s + x.amount, 0),
         usual = Math.max(...w.map((x) => x.usual));
-      if (w.length < 5 || sum < STRUCT_MIN || sum < HUGE_RATIO * usual) return;
+      if (sum < STRUCT_MIN || !enough(w, sum, usual)) return;
       for (const x of w) {
         x.hits.split_sum = `Крупная сумма по частям: переводов за сутки ${w.length}, всего ${Math.round(sum).toLocaleString("ru-RU")} ₸, в ${times(Math.floor(sum / usual))} выше обычной`;
         delete x.hits.structured; // один факт не считаем дважды
       }
     });
+  for (const g of out.values()) {
+    const part = g.filter((t) => t.amount >= SMALL_MIN && t.amount < HUGE_MIN && !t.known);
+    if (part.length < 5) continue;
+    check(
+      part.filter((t) => t.amount >= 2 * t.usual),
+      (w, sum, usual) => sum >= HUGE_RATIO * usual,
+    );
+    for (const same of group(part, "receiver_account").values()) check(same, closeSums);
   }
 }
-// Транзит по частям с паузами: поступление от нового отправителя за сутки ушло тремя и более переводами.
+// Транзит по частям с паузами: поступление от нового отправителя за 12 часов ушло тремя и более переводами.
 function markSlowSplit(out, inc, pairs) {
   for (const [a, sent] of out)
     for (const x of inc.get(a) || []) {
       if (x.amount < HUGE_MIN || earlierCount(pairs, x)) continue;
       const w = [];
       let sum = 0;
-      for (const t of between(sent, x.time + 1, x.time + DAY)) {
+      for (const t of between(sent, x.time + 1, x.time + DAY / 2)) {
         if (t.amount < 2e4) continue;
         if (sum + t.amount > SHARE_MAX * x.amount) break;
         w.push(t);
@@ -155,11 +163,10 @@ function markSlowSplit(out, inc, pairs) {
       }
       if (w.length < 3 || sum < 0.8 * x.amount) continue;
       // Части схемы близки по размеру, а обычные траты после зарплаты сильно различаются.
-      const sums = w.map((t) => t.amount);
-      if (Math.max(...sums) > 2 * Math.min(...sums)) continue;
+      if (!closeSums(w)) continue;
       for (const t of [x, ...w])
         if (!t.hits.split_in && !t.hits.split_out)
-          t.hits.slow_split = `Транзит по частям с паузами: поступление ${Math.round(x.amount).toLocaleString("ru-RU")} ₸ за сутки списано переводами: ${w.length}`;
+          t.hits.slow_split = `Транзит по частям с паузами: поступление ${Math.round(x.amount).toLocaleString("ru-RU")} ₸ за 12 часов списано переводами: ${w.length}`;
     }
 }
 // Пути средств: следующий перевод получателя на сопоставимую сумму не позже чем через window.
@@ -302,6 +309,17 @@ function score(tx) {
             if (x.amount >= 5e4)
               x.hits.fan_in_few = `Сбор от нескольких лиц: отправителей ${n}, всего ${Math.round(total).toLocaleString("ru-RU")} ₸ в течение часа`;
       }
+  // Рассылка суммами, непривычными для списаний счёта. У организации с регулярными выплатами такого скачка нет.
+  for (const g of out.values()) {
+    const fan = g.filter((t) => t.hits.fan_out);
+    if (!fan.length) continue;
+    const past = g.slice(0, firstAt(g, fan[0].time - DAY)).map((t) => t.amount);
+    if (past.length < 2) continue;
+    const usual = median(past);
+    for (const t of fan)
+      if (t.amount >= 3 * usual)
+        t.hits.fan_jump = `Рассылка крупнее обычных списаний: в ${times(Math.floor(t.amount / usual))} больше`;
+  }
   markCycles(sorted.filter((t) => t.amount >= 5e4));
   for (const path of moneyPaths(tx, DAY))
     if (path.some((t) => !t.hits.transit_in && !t.hits.transit_out))
