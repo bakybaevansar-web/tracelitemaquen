@@ -7,11 +7,12 @@
 <meta name="description" content="Помощник банковского аналитика: находит подозрительные переводы, объясняет оценку, показывает связи счетов. Учебный проект на вымышленных данных.">
 <meta name="claude:search" content="TRACE Lite is a prototype that flags suspicious bank transactions in fictional data. It shows risk scores with reasons, an account graph, mule chains and related schemes. An analyst records a conclusion with a comment for each operation, asks an assistant about an account, compares the rules with an Isolation Forest model and downloads a PDF or CSV report.">
 <link rel="stylesheet" href="css/style.css">
-<main>
+<main class="empty">
 <h1>Операции, требующие проверки</h1>
 <p class="lead">TRACE Lite, помощник аналитика. Оценка риска не является выводом о нарушении, решение принимает аналитик. Данные вымышленные.</p>
-<div class="bar"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv,.txt" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <button id="tourOpen" class="quiet" title="Короткий показ всех разделов, 8 шагов">Инструкция</button> <span class="hint" id="fn">Открыт демонстрационный файл. Данные обрабатываются локально, в браузере.</span></div>
+<div class="bar upload"><label class="btn primary">Загрузить CSV<input type="file" id="file" accept=".csv,.txt" aria-label="Загрузить CSV"></label> <button id="dl" class="quiet" title="Оценка риска по каждой операции">Скачать results.csv</button> <button id="tourOpen" class="quiet" title="Короткий показ всех разделов, 8 шагов">Инструкция</button> <span class="hint" id="fn">Файл не выбран. Данные обрабатываются локально, в браузере.</span></div>
 <p id="err" role="alert"></p>
+<p id="start" class="hint">Здесь появятся операции, оценка риска и граф связей. Загрузите CSV или <button id="demo" class="quiet">Открыть пример</button></p>
 <div id="sum"></div>
 <h2>Риски <button class="help" data-help aria-label="Методика оценки риска" title="Методика оценки риска">?</button></h2>
 <div class="bar"><select id="lv" aria-label="Что показать"><option value="">Все операции</option><option value="risk">По риску</option><option value="scheme">По схемам</option><option value="check">По проверке</option></select> <select id="sc" aria-label="Уточнить выбор" hidden></select> <select id="so" aria-label="Сортировка"><option value="score">По убыванию риска</option><option value="amount">По убыванию суммы</option></select> <input id="q" placeholder="Счёт, ID или город" aria-label="Поиск по операциям"></div>

@@ -247,6 +247,7 @@ function tourShow(n) {
   tourScroll();
 }
 function tourStart() {
+  if (!tx.length) openDemo(); // показывать разделы можно только на данных
   tourSaved = {
     filter: ["lv", "sc", "so", "q"].map((id) => $(id).value),
     graph: ["ac", "st", "gs"].map((id) => $(id).value),

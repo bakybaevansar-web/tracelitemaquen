@@ -1174,3 +1174,10 @@ textarea {
   width: auto;
   flex: 0 1 auto;
 }
+
+/* Пока файл не выбран, видны только заголовок и кнопка загрузки. */
+main.empty > :not(h1):not(.lead):not(#err):not(#start):not(.upload),
+main.empty #dl,
+main:not(.empty) > #start {
+  display: none;
+}

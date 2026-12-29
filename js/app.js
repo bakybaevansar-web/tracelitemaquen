@@ -140,9 +140,13 @@ function load(text) {
   try {
     analyse(text);
   } catch (e) {
-    $("err").textContent = "Ошибка: " + e.message + ". Отображаются ранее загруженные данные.";
+    $("err").textContent =
+      "Ошибка: " +
+      e.message +
+      (tx.length ? ". Отображаются ранее загруженные данные." : ". Выберите другой файл.");
     return false;
   }
+  document.querySelector("main").classList.remove("empty");
   $("err").textContent = tx.notes.join(" ");
   loadReviews(text);
   const amount = (l) => tx.filter((t) => level(t.score) === l).length;
@@ -298,4 +302,9 @@ if (window.IntersectionObserver && !calm.matches) {
     io.observe(x);
   });
 }
-load(DEMO_CSV);
+// При открытии страница пустая: данные появляются после выбора файла или по кнопке «Открыть пример».
+function openDemo() {
+  load(DEMO_CSV);
+  $("fn").textContent = "Открыт пример с вымышленными данными. Данные обрабатываются локально, в браузере.";
+}
+$("demo").onclick = openDemo;
